@@ -135,7 +135,7 @@ export default {
       if (!(await allow(env, "tip:" + ip, +env.TRANSLATE_PER_HOUR || 400, 3600)) || !(await allow(env, "tday:" + day, +env.TRANSLATE_DAILY || 6000, 86400)))
         return json({error: "rate"}, 429, cors);
       const body = {
-        contents: [{role: "user", parts: [{text: `Переведи на ${to} язык фрагменты конспекта по истории Казахстана. Верни только JSON-массив строк той же длины и в том же порядке. Сохраняй разметку **жирный**, числа, даты, имена и названия (используй принятые казахские и английские написания). Пиши естественно, без пояснений.\n${JSON.stringify(items)}`}]}],
+        contents: [{role: "user", parts: [{text: `Переведи на ${to} язык фрагменты конспекта по истории Казахстана. Верни только JSON-массив строк той же длины и в том же порядке. Сохраняй разметку **жирный**, числа, даты, имена и названия (используй принятые казахские и английские написания). Пиши естественно, без пояснений. Имена и топонимы пиши полностью на латинице (en) или казахской кириллице (kk), не смешивая алфавиты внутри слова. Термины: ЦК = Central Committee (Орталық комитет), КПСС = CPSU, КП Казахстана = Communist Party of Kazakhstan, ЦК КП = Central Committee of the Communist Party, Желтоксан = Zheltoksan (Желтоқсан), совнарком = Council of People's Commissars, целина = Virgin Lands, хан/султан/жуз/улус оставляй как khan/sultan/zhuz/ulus.\n${JSON.stringify(items)}`}]}],
         generationConfig: {responseMimeType: "application/json", temperature: 0.1, maxOutputTokens: 8192},
       };
       const tried = [];
