@@ -28,31 +28,56 @@ const REFS = [
   {ll:[42.45,77.3], n:{ru:"Иссык-Куль",kk:"Ыстықкөл",en:"Issyk-Kul"}},
   {ll:[43.6,34.0], n:{ru:"Чёрное море",kk:"Қара теңіз",en:"Black Sea"}}
 ];
+const TILES = {light: "Canvas/World_Light_Gray_Base", dark: "Canvas/World_Dark_Gray_Base"};
+const BORDERS_URL = "https://cdn.jsdelivr.net/gh/nvkelso/natural-earth-vector@master/geojson/ne_110m_admin_0_countries.geojson";
+let bordersData = null;
+const loadBorders = () => bordersData || (bordersData = fetch(BORDERS_URL).then(r => r.json()).catch(() => null));
+const ghost = ll => window.L.marker(ll, {icon: window.L.divIcon({className: "", iconSize: [0, 0]}), interactive: false});
+const label = (layer, text, cls, dir, off) => layer.bindTooltip(text, {permanent: true, direction: dir, className: cls, offset: off || [0, 0], interactive: false});
+
+/* Карта мира: светлая или тёмная подложка Esri, современные границы по кнопке, подписи на трёх языках. */
 function mkMap(el, opts = {}) {
   if (!window.L) { el.innerHTML = `<p class="small muted" style="padding:16px">${esc(T("map_off"))}</p>`; return null; }
-  const Lf = window.L;
-  const dark = document.documentElement.dataset.theme === "dark";
-  const m = Lf.map(el, {zoomControl: true, scrollWheelZoom: false, attributionControl: true, worldCopyJump: false}).setView([47, 68], 4);
-  Lf.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Terrain_Base/MapServer/tile/{z}/{y}/{x}", {maxZoom: 8, minZoom: 3,
-    attribution: "Tiles &copy; Esri"}).addTo(m);
-  Lf.polygon(KZ_BORDER, {color: dark ? "#cfd8dc" : "#37474f", weight: 1.2, dashArray: "5 5", fill: false, interactive: false}).addTo(m);
-  REFS.forEach(r => Lf.marker(r.ll, {interactive: false, icon: Lf.divIcon({className: "", html: `<span style="font:italic 11px var(--f-body);color:${dark ? "#9fb7c4" : "#4a6a7a"};white-space:nowrap">${esc(L(r.n))}</span>`, iconSize: [0, 0]})}).addTo(m));
-  maps.push(m);
+  const Lf = window.L, dark = document.documentElement.dataset.theme === "dark";
+  const m = Lf.map(el, {minZoom: 2, maxZoom: 9, scrollWheelZoom: false, worldCopyJump: true, maxBounds: [[-75, -400], [88, 400]], maxBoundsViscosity: .7})
+    .setView(opts.center || [46, 66], opts.zoom || 3);
+  Lf.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${TILES[dark ? "dark" : "light"]}/MapServer/tile/{z}/{y}/{x}`, {attribution: "Tiles &copy; Esri"}).addTo(m);
+  const modern = Lf.layerGroup();
+  loadBorders().then(g => { if (g) Lf.geoJSON(g, {style: {color: dark ? "#8ea4b1" : "#7b8d98", weight: .8, dashArray: "3 4", fill: false}, interactive: false}).addTo(modern); });
+  MODERN.forEach(c => label(ghost(c.ll).addTo(modern), esc(L(c.n)), "ctry", "center"));
+  Lf.polygon(KZ_BORDER, {color: dark ? "#e3ecf0" : "#37474f", weight: 1.6, dashArray: "6 4", fill: false, interactive: false}).addTo(modern);
+  REFS.forEach(r => label(ghost(r.ll).addTo(modern), esc(L(r.n)), "sea", "center"));
+  const state = {modern: store.get("kz_borders", true)};
+  const sync = () => { state.modern ? modern.addTo(m) : m.removeLayer(modern); el.dataset.z = m.getZoom(); };
+  const Ctl = Lf.Control.extend({options: {position: "topright"}, onAdd() {
+    const box = Lf.DomUtil.create("div", "mctl leaflet-bar");
+    box.innerHTML = `<button type="button" data-a="world">${esc(T("world"))}</button><button type="button" data-a="focus">${esc(T("focus"))}</button><button type="button" data-a="borders" aria-pressed="${state.modern}">${esc(T("borders"))}</button>`;
+    Lf.DomEvent.disableClickPropagation(box);
+    box.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
+      if (b.dataset.a === "world") m.setView([35, 70], 2);
+      else if (b.dataset.a === "focus") (opts.focus || (() => m.setView(opts.center || [46, 66], opts.zoom || 3)))();
+      else { state.modern = !state.modern; store.set("kz_borders", state.modern); b.setAttribute("aria-pressed", state.modern); sync(); } });
+    return box; }});
+  new Ctl().addTo(m);
+  m.on("zoomend", () => { el.dataset.z = m.getZoom(); });
+  sync(); maps.push(m);
   setTimeout(() => m.invalidateSize(), 60);
   return m;
 }
-function drawArea(m, a, labelled = true) {
-  const Lf = window.L;
-  const p = Lf.polygon(a.pts, {color: a.c, weight: 2, fillColor: a.c, fillOpacity: .25}).addTo(m);
-  if (labelled) p.bindTooltip(esc(L(a.n)), {sticky: true});
+/* Область государства: полигон и подпись в центре. ctx — фоновое государство того времени. */
+function drawArea(m, a, ctx = false) {
+  const Lf = window.L, c = ctx ? "#8497a3" : a.c;
+  const p = Lf.polygon(a.pts, {color: c, weight: ctx ? 1 : 2, dashArray: ctx ? "4 4" : null, fillColor: c, fillOpacity: ctx ? .07 : .25, interactive: !ctx}).addTo(m);
+  label(p, `<span style="color:${ctx ? "" : c}">${esc(L(a.n))}</span>`, ctx ? "ctip" : "atip", "center");
   return p;
 }
-function drawPlace(m, p) {
+function drawPlace(m, p, minor = false) {
   const Lf = window.L;
-  const mk = Lf.circleMarker(p.ll, {radius: 6, color: "#0F2A3D", weight: 2, fillColor: "#E0A81C", fillOpacity: 1}).addTo(m);
-  mk.bindTooltip(esc(L(p.n)), {direction: "top"});
+  const mk = Lf.circleMarker(p.ll, {radius: minor ? 3.5 : 6, color: "#0F2A3D", weight: 2, fillColor: "#E0A81C", fillOpacity: 1}).addTo(m);
+  label(mk, esc(L(p.n)), "ptip" + (minor ? " minor" : ""), "right", [7, 0]);
   return mk;
 }
+const activeAt = (list, y) => list.filter(x => y >= x.y[0] && y <= x.y[1]);
 
 /* ---------- шапка ---------- */
 function chrome() {
@@ -87,7 +112,12 @@ function home(app) {
     const v = +$("#ys").value; store.set("kz_slider", v); const y = sliderToYear(v);
     $("#yv").textContent = fmtYear(y); $("#ev").textContent = L(eraOf(y)[1]);
     const act = AREAS.filter(a => y >= a.y[0] && y <= a.y[1]);
-    if (layer) { layer.clearLayers(); act.forEach(a => drawArea(layer, a)); }
+    if (layer) {
+      layer.clearLayers();
+      activeAt(WORLD, y).forEach(w => drawArea(layer, w, true));
+      act.forEach(a => drawArea(layer, a));
+      activeAt(CITIES, y).forEach(c => drawPlace(layer, c, c.r > 1));
+    }
     $("#hl").innerHTML = act.length ? act.map(a => `<li><span class="sw" style="background:${a.c}"></span><a href="#/note/${a.q[0]}">${esc(L(a.n))}</a></li>`).join("") : `<li class="muted small">${esc(T("none_map"))}</li>`;
     const qs = QS.filter(q => y >= q.y[0] && y <= q.y[1] && q.id !== 5).slice(0, 14);
     $("#hq").innerHTML = qs.length ? qs.map(q => `<li><a href="#/note/${q.id}"><span class="qn">${q.id}</span><span>${esc(L(q.n))}${hasContent(q.id) ? '<i class="dot"></i>' : ""}</span></a></li>`).join("") : `<li class="muted small">${esc(T("none_q"))}</li>`;
@@ -128,10 +158,14 @@ function note(app, id) {
   app.innerHTML = html;
   const as = AREAS.filter(a => a.q.includes(cid) || a.q.includes(id)), ps = PLACES.filter(p => p.q.includes(cid) || p.q.includes(id));
   if (as.length || ps.length) {
-    const m = mkMap($("#nm")); if (m) {
+    let focus = () => {};
+    const m = mkMap($("#nm"), {focus: () => focus()}); if (m) {
       const Lf = window.L, g = Lf.featureGroup();
+      const mid = Math.round((q.y[0] + q.y[1]) / 2), near = q.y[1] - q.y[0] <= 600;
+      if (near) { activeAt(WORLD, mid).forEach(w => drawArea(m, w, true)); activeAt(CITIES, mid).filter(c => c.r === 1).forEach(c => drawPlace(m, c, true)); }
       as.forEach(a => g.addLayer(drawArea(m, a))); ps.forEach(p => g.addLayer(drawPlace(m, p)));
-      try { m.fitBounds(g.getBounds().pad(.15), {maxZoom: 6}); } catch (e) {}
+      focus = () => { try { m.fitBounds(g.getBounds().pad(.15), {maxZoom: 6}); } catch (e) {} };
+      focus();
     }
     $("#lg").innerHTML = as.map(a => `<li><span class="sw" style="background:${a.c}"></span>${esc(L(a.n))} <span class="muted">${esc(fmtYear(a.y[0]))}–${esc(fmtYear(a.y[1]))}</span></li>`).join("") + ps.map(p => `<li><span class="sw" style="background:#E0A81C;border-radius:50%"></span>${esc(L(p.n))}</li>`).join("");
   } else { $("#nm").innerHTML = `<p class="small muted" style="padding:14px">${esc(T("none_map"))}</p>`; }
@@ -180,26 +214,12 @@ function runTest(app, kind, arg) {
   show();
 }
 
-/* ---------- Gemini и проверка ---------- */
-const GURL = "https://generativelanguage.googleapis.com/v1beta/";
-const getKey = () => store.get("kz_gkey", "");
-async function gFetch(path, key, body) {
-  const r = await fetch(GURL + path, {method: body ? "POST" : "GET", headers: {"x-goog-api-key": key, ...(body ? {"Content-Type": "application/json"} : {})}, body: body ? JSON.stringify(body) : undefined});
-  if (!r.ok) { const e = new Error("HTTP " + r.status); e.status = r.status; throw e; }
+/* ---------- проверка ответов: Gemini через Worker и офлайн-запас ---------- */
+const proxy = () => (window.KZ_PROXY || "").replace(/\/$/, "");
+async function ask(path, body) {
+  const r = await fetch(proxy() + path, {method: body ? "POST" : "GET", headers: body ? {"Content-Type": "application/json"} : {}, body: body ? JSON.stringify(body) : undefined});
+  if (!r.ok) throw Object.assign(new Error("HTTP " + r.status), {status: r.status});
   return r.json();
-}
-async function pickModel(key, force) {
-  const saved = store.get("kz_model", "auto");
-  if (saved && saved !== "auto") return saved;
-  const c = store.get("kz_model_auto", null);
-  if (c && !force && Date.now() - c.t < 864e5) return c.m;
-  try {
-    const d = await gFetch("models?pageSize=200", key);
-    const best = (d.models || []).filter(m => (m.supportedGenerationMethods || []).includes("generateContent"))
-      .map(m => m.name.replace("models/", "")).filter(n => /^gemini-\d+(\.\d+)?-flash$/.test(n))
-      .sort((a, b) => parseFloat(b.match(/gemini-([\d.]+)/)[1]) - parseFloat(a.match(/gemini-([\d.]+)/)[1]))[0];
-    const m = best || "gemini-3.8-flash"; store.set("kz_model_auto", {m, t: Date.now()}); return m;
-  } catch (e) { if (e.status === 400 || e.status === 403) throw e; return "gemini-3.8-flash"; }
 }
 const SKEYS = ["time", "territory", "economy", "society", "politics", "culture"];
 function refText(id) {
@@ -207,21 +227,10 @@ function refText(id) {
   const c = C.ru, f = a => a.map(x => "- " + strip(x)).join("\n");
   return `1) Историческое время\n${f(c.time)}\n2) Территория\n${f(c.territory)}\n3) Хозяйство\n${f(c.economy)}\n4) Социальная структура\n${f(c.society)}\n5) Политика\n${f(c.politics)}\n6) Культура\n${f(c.culture.mat.concat(c.culture.spi))}`;
 }
-async function gradeGemini(q, answer) {
-  const key = getKey(); const model = await pickModel(key);
-  const ref = refText(q.id);
-  const prompt = `Ты строгий, но справедливый экзаменатор по истории Казахстана (вуз). Оцени письменный ответ студента на вопрос экзамена. Ответ должен следовать шести пунктам: 1 историческое время, 2 территория, 3 хозяйство, 4 социальная структура, 5 внутренняя и внешняя политика, 6 духовная и материальная культура.
-Вопрос ${q.id}: ${L(q.n)}
-${ref ? "Эталонный конспект (проверь фактическую точность по нему; допустимы другие верные факты, даты в учебниках могут расходиться на 1–2 года):\n" + ref : "Эталона нет: оценивай по своим знаниям, при сомнении в факте пиши, что он требует проверки."}
-Ответ студента (может быть на русском, казахском или английском):
-"""${answer.slice(0, 12000)}"""
-Верни только JSON: {"sections":{"time":0-10,"territory":0-10,"economy":0-10,"society":0-10,"politics":0-10,"culture":0-10},"covered":["что раскрыто, коротко"],"missing":["чего не хватает, коротко"],"errors":["фактические ошибки с правильным вариантом"],"advice":"1-2 предложения совета"}. Пиши все тексты на ${LANG_NAME[lang]} языке. Пункт без единого факта оценивай 0.`;
-  const d = await gFetch(`models/${model}:generateContent`, key, {contents: [{role: "user", parts: [{text: prompt}]}], generationConfig: {responseMimeType: "application/json"}});
-  const txt = d.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "{}";
-  const j = JSON.parse(txt.replace(/^```json|```$/g, ""));
-  const secs = {}; SKEYS.forEach(k => secs[k] = Math.max(0, Math.min(10, Math.round(+j.sections?.[k] || 0))));
-  const pct = Math.round(SKEYS.reduce((s, k) => s + secs[k], 0) / 60 * 100);
-  return {mode: "ai", model, secs, pct, covered: j.covered || [], missing: j.missing || [], errors: j.errors || [], advice: j.advice || ""};
+async function gradeAI(q, answer) {
+  const j = await ask("", {qid: q.id, question: L(q.n), answer, ref: refText(q.id), lang});
+  const pct = Math.round(SKEYS.reduce((s, k) => s + j.secs[k], 0) / 60 * 100);
+  return {mode: "ai", model: j.model, secs: j.secs, pct, covered: j.covered, missing: j.missing, errors: j.errors, advice: j.advice};
 }
 const norm = s => String(s).toLowerCase().replace(/ё/g, "е").replace(/[^a-zа-яәғқңөұүһі0-9\s]/g, " ");
 function factHit(fact, ans, words) {
@@ -241,26 +250,26 @@ function gradeOffline(q, answer) {
   return {mode: "off", secs, pct, covered: covered.slice(0, 12), missing: missing.slice(0, 10), errors: [], advice: answer.trim().split(/\s+/).length < 120 ? "Ответ короткий: на экзамене нужен развёрнутый ответ по всем шести пунктам." : ""};
 }
 async function grade(q, answer) {
-  const hasKey = !!getKey(), off = () => gradeOffline(q, answer);
-  if (hasKey) {
-    try { return await gradeGemini(q, answer); }
-    catch (e) { const r = off(); const m = e.status === 400 || e.status === 403 ? "err_key" : e.status === 429 ? "err_rate" : "err_net"; if (r) { r.warn = T(m); return r; } return {mode: "fail", warn: T(m), secs: {}, pct: 0, covered: [], missing: [], errors: [], advice: ""}; }
+  const fail = warn => ({mode: "fail", warn, secs: {}, pct: 0, covered: [], missing: [], errors: [], advice: ""});
+  if (!proxy()) return gradeOffline(q, answer) || fail(T("need_key"));
+  try { return await gradeAI(q, answer); }
+  catch (e) {
+    const r = gradeOffline(q, answer), m = e.status === 403 ? "err_key" : e.status === 429 ? "err_rate" : "err_net";
+    if (!r) return fail(T(m));
+    r.warn = T(m); return r;
   }
-  const r = off(); if (r) return r;
-  return {mode: "fail", warn: T("need_key"), secs: {}, pct: 0, covered: [], missing: [], errors: [], advice: ""};
 }
 
 /* ---------- экзамен ---------- */
 function exam(app, only) {
   const pool = ids => ids.filter(id => id !== 5 || !hasContent(3));
   const ready = QS.filter(q => hasContent(q.id)).map(q => q.id);
-  const model = getKey() ? (store.get("kz_model", "auto") === "auto" ? (store.get("kz_model_auto", null)?.m || "Gemini") : store.get("kz_model")) : null;
   if (!only) {
     app.innerHTML = `<div class="exam"><h1>${esc(T("exam"))}</h1><p class="muted">${esc(T("exam_lead"))}</p>
     <p class="small">${esc(T("plan_hint"))}</p>
     <label class="switch"><input type="checkbox" id="pl" ${store.get("kz_pool", true) ? "checked" : ""}> ${esc(T("exam_pool"))} <span class="muted small">(${esc(T("exam_ready", {a: ready.length, b: QS.length}))})</span></label>
     <label class="switch"><input type="checkbox" id="tm" ${store.get("kz_timer", false) ? "checked" : ""}> ${esc(T("exam_timer"))}</label>
-    <p class="small muted">${esc(getKey() ? T("exam_check_ai", {m: model}) : T("exam_check_off"))} <a href="#/settings">${esc(T("nav_settings"))}</a></p>
+    <p class="small muted">${esc(proxy() ? T("exam_check_ai") : T("exam_check_off"))} <a href="#/settings">${esc(T("nav_settings"))}</a></p>
     <button class="btn" id="go">${esc(T("exam_start"))}</button></div>`;
     $("#go").addEventListener("click", () => { store.set("kz_pool", $("#pl").checked); store.set("kz_timer", $("#tm").checked);
       let ids = $("#pl").checked ? ready.slice() : QS.map(q => q.id);
@@ -302,23 +311,15 @@ function ticket(app, ids, timer) {
 
 /* ---------- настройки ---------- */
 function settings(app) {
-  app.innerHTML = `<div class="exam"><h1>${esc(T("settings"))}</h1><h2>${esc(T("key_h"))}</h2><p class="muted small">${esc(T("key_d"))}</p>
-  <input type="password" id="gk" autocomplete="off" placeholder="${esc(T("key_ph"))}" value="${esc(getKey())}">
-  <p><label class="small muted">${esc(T("model"))}</label><select id="gm"><option value="auto">${esc(T("model_auto"))}</option></select></p>
-  <div class="row"><button class="btn" id="sv">${esc(T("save"))}</button><button class="btn ghost" id="ck">${esc(T("check"))}</button><button class="btn ghost" id="dl">${esc(T("del_key"))}</button></div><p id="st" class="small"></p>
+  app.innerHTML = `<div class="exam"><h1>${esc(T("settings"))}</h1><h2>${esc(T("ai_h"))}</h2><p class="muted small">${esc(T("ai_d"))}</p>
+  <div class="row"><button class="btn ghost" id="ck">${esc(T("ai_check"))}</button></div><p id="st" class="small">${esc(proxy() ? "" : T("ai_off"))}</p>
   <h2>${esc(T("reset"))}</h2><button class="btn ghost" id="rs">${esc(T("reset"))}</button></div>`;
-  const sel = $("#gm"), cur = store.get("kz_model", "auto");
-  const am = store.get("kz_model_auto", null); if (am) sel.insertAdjacentHTML("beforeend", `<option value="${esc(am.m)}">${esc(am.m)}</option>`);
-  if (cur !== "auto" && !(am && am.m === cur)) sel.insertAdjacentHTML("beforeend", `<option value="${esc(cur)}">${esc(cur)}</option>`);
-  sel.value = cur;
   const say = s => $("#st").textContent = s;
-  $("#sv").addEventListener("click", () => { store.set("kz_gkey", $("#gk").value.trim()); store.set("kz_model", sel.value); say(T("saved")); });
-  $("#dl").addEventListener("click", () => { store.del("kz_gkey"); store.del("kz_model_auto"); $("#gk").value = ""; say(T("saved")); });
   $("#rs").addEventListener("click", () => { store.del("kz_learned"); store.del("kz_wrong"); say(T("reset_ok")); });
-  $("#ck").addEventListener("click", async () => { const k = $("#gk").value.trim(); if (!k) return; store.set("kz_gkey", k); store.set("kz_model", sel.value);
-    try { const m = await pickModel(k, true); const d = await gFetch("models?pageSize=200", k);
-      (d.models || []).map(x => x.name.replace("models/", "")).filter(n => /^gemini-[\d.]+-flash$/.test(n)).forEach(n => { if (![...sel.options].some(o => o.value === n)) sel.insertAdjacentHTML("beforeend", `<option value="${esc(n)}">${esc(n)}</option>`); });
-      say(T("key_ok", {m})); } catch (e) { say(T("err_key")); } });
+  $("#ck").addEventListener("click", async () => {
+    if (!proxy()) return say(T("ai_off"));
+    try { say(T("ai_ok", {m: (await ask("/health")).model})); } catch (e) { say(T("ai_fail")); }
+  });
 }
 
 /* ---------- маршрутизатор ---------- */
