@@ -267,9 +267,10 @@ function gradeOffline(q, answer) {
 async function grade(q, answer) {
   const fail = warn => ({mode: "fail", warn, secs: {}, pct: 0, covered: [], missing: [], errors: [], advice: ""});
   if (!proxy()) return gradeOffline(q, answer) || fail(T("need_key"));
-  try { return await gradeAI(q, answer); }
+  const short = answer.trim().length < 20;
+  try { if (short) throw {status: 400}; return await gradeAI(q, answer); }
   catch (e) {
-    const r = gradeOffline(q, answer), m = e.status === 403 ? "err_key" : e.status === 429 ? "err_rate" : "err_net";
+    const r = gradeOffline(q, answer), m = short ? "err_short" : e.status === 403 ? "err_key" : e.status === 429 ? "err_rate" : e.status >= 500 ? "err_busy" : "err_net";
     if (!r) return fail(T(m));
     r.warn = T(m); return r;
   }
