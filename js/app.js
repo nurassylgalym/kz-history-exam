@@ -283,6 +283,7 @@ function exam(app, only) {
   if (!only) {
     app.innerHTML = `<div class="exam"><h1>${esc(T("exam"))}</h1><p class="muted">${esc(T("exam_lead"))}</p>
     <p class="small">${esc(T("plan_hint"))}</p>
+    <details class="tips"><summary>${esc(T("tips_h"))}</summary><p>${esc(T("tips_t"))}</p></details>
     <label class="switch"><input type="checkbox" id="pl" ${store.get("kz_pool", true) ? "checked" : ""}> ${esc(T("exam_pool"))} <span class="muted small">(${esc(T("exam_ready", {a: ready.length, b: QS.length}))})</span></label>
     <label class="switch"><input type="checkbox" id="tm" ${store.get("kz_timer", false) ? "checked" : ""}> ${esc(T("exam_timer"))}</label>
     <p class="small muted">${esc(proxy() ? T("exam_check_ai") : T("exam_check_off"))} <a href="#/settings">${esc(T("nav_settings"))}</a></p>
