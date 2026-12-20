@@ -167,7 +167,7 @@ function note(app, id) {
     html += `<section class="sec"><h2><span class="num">6</span>${esc(T("sec_culture"))}</h2><h3>${esc(T("culture_mat"))}</h3>${ul(c.culture.mat)}<h3>${esc(T("culture_spi"))}</h3>${ul(c.culture.spi)}</section>`;
     if (c.note) html += `<p class="warn"><b>${esc(T("disc"))}.</b> ${esc(c.note)}</p>`;
     html += `<div class="sum"><h3>${esc(T("summary"))}</h3><ol>${c.summary.map(x => `<li>${md(x)}</li>`).join("")}</ol></div>`;
-    if (c.exam) html += `<div class="ex"><h3>${esc(T("exam_h"))}</h3>${c.exam.map(x => `<p>${md(x)}</p>`).join("")}</div>`;
+    if (c.exam) html += `<div class="ex"><h3>${esc(T("exam_h"))}</h3>${c.exam.slice(0, -1).map(x => `<p>${md(x)}</p>`).join("")}<p class="tip">${md(c.exam[c.exam.length - 1])}</p></div>`;
   }
   const yrs = q.y[1] - q.y[0] > 5000 ? "" : fmtYear(q.y[0]) + (q.y[0] !== q.y[1] ? "–" + fmtYear(q.y[1]) : "");
   html += `<div class="acts"><button class="btn ${ln.has(id) ? "ghost" : ""}" id="lbtn">${esc(ln.has(id) ? T("unlearn") : T("learned"))}</button><a class="btn ghost" href="#/test/topic/${q.topic}">${esc(T("test_topic"))}</a>${C ? `<a class="btn ghost" href="#/exam/${id}">${esc(T("practice"))}</a>` : ""}</div></div>`;

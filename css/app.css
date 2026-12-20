@@ -165,3 +165,5 @@ button,a,.opt,select{touch-action:manipulation}
 
 .ex{background:var(--surface);border:1px solid var(--line);border-left:3px solid var(--sun);border-radius:var(--r);padding:10px 16px 4px;margin-top:18px}
 .ex h3{margin:.2em 0 .5em}.ex p{margin:0 0 .7em}
+
+.ex .tip{margin-top:14px;padding-top:10px;border-top:1px dashed var(--line);font-size:.86rem;color:var(--mute)}
