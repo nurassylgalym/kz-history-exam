@@ -8,7 +8,7 @@
   const SP = /\*\*[^*]{3,40}\*\*/g, core = s => strip(s).replace(/[.,;:\s]+$/, "").trim();
   const kind = s => /^\d{3,4}(\D|$)|\d{3,4}\s*(г|гг|в\.|вв)/.test(s) ? "y" : /\d/.test(s) ? "n" : /^[A-ZА-ЯЁ«"]/.test(s) ? "w" : "";
   const lines = c => [...c.time, ...c.territory, ...c.economy, ...c.society, ...c.politics, ...c.culture.mat, ...c.culture.spi, ...c.summary];
-  const clauses = c => lines(c).flatMap(l => l.split(/(?<=[.;])\s+/)).map(s => s.trim()).filter(s => s.length > 55 && s.length < 240 && SP.test(s));
+  const clauses = c => lines(c).flatMap(l => l.split(/(?<=[.;])\s+/)).map(s => s.trim()).filter(s => s.length > 45 && s.length < 240 && SP.test(s));
   const byTopic = {};
   for (const id of Object.keys(CONTENT)) { const q = QBY[id], c = CONTENT[id] && CONTENT[id].ru; if (q && c) (byTopic[q.topic] = byTopic[q.topic] || []).push({id: +id, c}); }
   for (const tp of Object.keys(byTopic)) {
@@ -16,9 +16,9 @@
     if (need <= 0) continue;
     const pool = new Set(); byTopic[tp].forEach(({c}) => clauses(c).forEach(cl => (cl.match(SP) || []).forEach(m => cl.indexOf(m) > 8 && kind(core(m)) && pool.add(core(m)))));
     const facts = [...pool], seen = new Set(), made = [];
-    for (const {id, c} of byTopic[tp]) for (const cl of clauses(c)) for (const m of mix((cl.match(SP) || []).filter(m => kind(core(m)) && cl.indexOf(m) > 8)).slice(0, 2)) {
+    for (const {id, c} of byTopic[tp]) for (const cl of clauses(c)) for (const m of mix((cl.match(SP) || []).filter(m => kind(core(m)) && cl.indexOf(m) > 8)).slice(0, 3)) {
       const ans = core(m), txt = strip(cl), k = kind(ans), key = txt + ans;
-      if (seen.has(key) || strip(cl.replace(m, "")).length < 45) continue;
+      if (seen.has(key) || strip(cl.replace(m, "")).length < 35) continue;
       const alts = mix(facts.filter(f => f !== ans && !txt.includes(f) && kind(f) === k && Math.abs(f.length - ans.length) < 12)).slice(0, 3);
       if (alts.length < 3) continue;
       seen.add(key);
