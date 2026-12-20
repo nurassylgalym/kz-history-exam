@@ -28,7 +28,7 @@ async function gemini(env, path, body, ms) {
     method: body ? "POST" : "GET",
     headers: {"x-goog-api-key": env.GEMINI_API_KEY, ...(body ? {"Content-Type": "application/json"} : {})},
     body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(ms || (body ? 14000 : 8000)),
+    signal: AbortSignal.timeout(ms || (body ? 10000 : 8000)),
   });
   if (!r.ok) throw Object.assign(new Error("gemini " + r.status), {status: r.status});
   return r.json();
@@ -45,7 +45,8 @@ async function models(env) {
       .map(m => m.name.replace("models/", ""))
       .filter(n => /^gemini-\d+(\.\d+)?-flash(-lite)?$/.test(n))
       .sort((a, b) => version(b) - version(a) || a.length - b.length);
-    modelCache = {list: [...list.slice(0, 4), "gemini-flash-latest"], at: Date.now(), ok: ""};
+    const lite = list.filter(n => n.endsWith("-lite"));
+    modelCache = {list: [...list.filter(n => !lite.includes(n)).slice(0, 3), ...lite.slice(0, 2), "gemini-flash-latest"], at: Date.now(), ok: ""};
   }
   const {list, ok} = modelCache;
   return ok ? [ok, ...list.filter(m => m !== ok)] : list;
@@ -60,15 +61,17 @@ async function call(env, model, body, think = true, ms) {
   catch (e) { if (t && e.status === 400) return call(env, model, body, false, ms); throw e; }
 }
 
-// Вызывает первую модель, которая ответила; 429 прерывает перебор.
+// Вызывает первую модель, которая ответила (у каждой модели своя квота, поэтому 429 не прерывает перебор).
 async function generate(env, body, tried) {
   let last;
-  for (const model of (await models(env).catch(() => ["gemini-flash-latest"])).slice(0, 4)) {
+  const start = Date.now();
+  for (const model of (await models(env).catch(() => ["gemini-flash-latest"])).slice(0, 5)) {
+    if (Date.now() - start > 38000) break;
     try {
       const d = await call(env, model, body);
       modelCache.ok = model;
       return {model, text: d.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "{}"};
-    } catch (e) { last = e; tried.push(model + ":" + (e.status || e.name)); if (e.status === 429) break; }
+    } catch (e) { last = e; tried.push(model + ":" + (e.status || e.name)); }
   }
   throw last;
 }
@@ -134,7 +137,7 @@ export default {
         const out = JSON.parse((await generate(env, body, tried)).text.replace(/^```json|```$/g, ""));
         if (!Array.isArray(out) || out.length !== items.length) throw new Error("shape");
         return json({items: out.map(x => String(x))}, 200, cors);
-      } catch (e) { return json({error: e.status === 429 ? "rate" : "gemini", tried}, e.status === 429 ? 429 : 502, cors); }
+      } catch (e) { return json({error: "gemini", tried}, 502, cors); }
     }
 
     const hourly = +env.LIMIT_PER_HOUR || 20, daily = +env.DAILY_LIMIT || 1500;
@@ -159,7 +162,7 @@ export default {
       const {model, text} = await generate(env, body, tried);
       return json({model, ...clean(JSON.parse(text.replace(/^```json|```$/g, "")))}, 200, cors);
     } catch (e) {
-      return json({error: e.status === 429 ? "rate" : "gemini", tried}, e.status === 429 ? 429 : 502, cors);
+      return json({error: "gemini", tried}, 502, cors);
     }
   },
 };
