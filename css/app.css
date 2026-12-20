@@ -117,7 +117,7 @@ input[type=text],input[type=password],select{width:100%;padding:9px 10px;border:
 [data-z="2"] .ptip.minor,[data-z="2"] .ctry,[data-z="2"] .sea,[data-z="3"] .ptip.minor{display:none}
 .mctl{display:flex;flex-direction:column;background:var(--surface);border:1px solid var(--line)}
 .mctl button{border:0;border-bottom:1px solid var(--line);background:var(--surface);color:var(--ink);padding:6px 10px;font:500 .8rem var(--f-body);cursor:pointer;text-align:left}
-.mctl button:last-child{border-bottom:0}.mctl button:hover{background:var(--paper)}.mctl button[aria-pressed=true]{box-shadow:inset 3px 0 var(--sun)}
+.mctl .tg{display:none}.mctl button:last-child{border-bottom:0}.mctl button:hover{background:var(--paper)}.mctl button[aria-pressed=true]{box-shadow:inset 3px 0 var(--sun)}
 .lbl{background:rgba(255,255,255,.88);border:1px solid #999;border-radius:3px;padding:1px 5px;font:500 11px/1.3 var(--f-body);color:#0F2A3D;white-space:nowrap;box-shadow:none}
 .lbl:before{display:none}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
@@ -153,6 +153,8 @@ button,a,.opt,select{touch-action:manipulation}
  textarea{min-height:260px;font-size:16px}
  .timer{float:none;display:block;margin:6px 0}
  .grade{padding:12px}.grade table{font-size:.85rem}
- .leaflet-control-zoom a{width:36px;height:36px;line-height:36px}
- .mctl button{padding:10px 12px;font-size:.85rem}
+ .leaflet-control-zoom a{width:34px;height:34px;line-height:34px}
+ .mctl .tg{display:block;width:34px;height:34px;padding:0;text-align:center;font-size:1rem}
+ .mctl:not(.open) button:not(.tg){display:none}.mctl.open .tg{border-bottom:1px solid var(--line)}
+ .mctl button:not(.tg){padding:8px 12px;font-size:.8rem}
 }

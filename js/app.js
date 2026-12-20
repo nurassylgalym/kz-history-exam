@@ -40,7 +40,7 @@ const label = (layer, text, cls, dir, off) => layer.bindTooltip(text, {permanent
 function mkMap(el, opts = {}) {
   if (!window.L) { el.innerHTML = `<p class="small muted" style="padding:16px">${esc(T("map_off"))}</p>`; return null; }
   const Lf = window.L, dark = document.documentElement.dataset.theme === "dark";
-  const m = Lf.map(el, {minZoom: 2, maxZoom: 9, scrollWheelZoom: false, dragging: !Lf.Browser.mobile, worldCopyJump: true, maxBounds: [[-75, -400], [88, 400]], maxBoundsViscosity: .7})
+  const m = Lf.map(el, {minZoom: 2, maxZoom: 9, scrollWheelZoom: false, worldCopyJump: true, maxBounds: [[-75, -400], [88, 400]], maxBoundsViscosity: .7, ...(Lf.Browser.mobile ? {zoomAnimation: false, fadeAnimation: false, markerZoomAnimation: false} : {})})
     .setView(opts.center || [46, 66], opts.zoom || 3);
   Lf.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${TILES[dark ? "dark" : "light"]}/MapServer/tile/{z}/{y}/{x}`, {attribution: "Tiles &copy; Esri"}).addTo(m);
   const modern = Lf.layerGroup();
@@ -52,9 +52,10 @@ function mkMap(el, opts = {}) {
   const sync = () => { state.modern ? modern.addTo(m) : m.removeLayer(modern); el.dataset.z = m.getZoom(); };
   const Ctl = Lf.Control.extend({options: {position: "topright"}, onAdd() {
     const box = Lf.DomUtil.create("div", "mctl leaflet-bar");
-    box.innerHTML = `<button type="button" data-a="world">${esc(T("world"))}</button><button type="button" data-a="focus">${esc(T("focus"))}</button><button type="button" data-a="borders" aria-pressed="${state.modern}">${esc(T("borders"))}</button>`;
+    box.innerHTML = `<button type="button" class="tg" aria-label="${esc(T("borders"))}">☰</button><button type="button" data-a="world">${esc(T("world"))}</button><button type="button" data-a="focus">${esc(T("focus"))}</button><button type="button" data-a="borders" aria-pressed="${state.modern}">${esc(T("borders"))}</button>`;
     Lf.DomEvent.disableClickPropagation(box);
     box.addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
+      if (b.classList.contains("tg")) return box.classList.toggle("open");
       if (b.dataset.a === "world") m.setView([35, 70], 2);
       else if (b.dataset.a === "focus") (opts.focus || (() => m.setView(opts.center || [46, 66], opts.zoom || 3)))();
       else { state.modern = !state.modern; store.set("kz_borders", state.modern); b.setAttribute("aria-pressed", state.modern); sync(); } });
