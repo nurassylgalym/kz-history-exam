@@ -1,7 +1,7 @@
 "use strict";
 // Автотесты «вставьте пропуск»: из жирных фактов конспектов (**...**) собираются вопросы, пока в теме не наберётся CAP.
 (() => {
-  const CAP = 50, strip = s => s.replace(/\*\*/g, "");
+  const CAP = 50, MIN = 8, strip = s => s.replace(/\*\*/g, "");
   let seed = 20261220;
   const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
   const mix = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -13,7 +13,6 @@
   for (const id of Object.keys(CONTENT)) { const q = QBY[id], c = CONTENT[id] && CONTENT[id].ru; if (q && c) (byTopic[q.topic] = byTopic[q.topic] || []).push({id: +id, c}); }
   for (const tp of Object.keys(byTopic)) {
     const have = TESTS.filter(t => QBY[t.q] && QBY[t.q].topic === +tp).length, need = CAP - have;
-    if (need <= 0) continue;
     const pool = new Set(); byTopic[tp].forEach(({c}) => clauses(c).forEach(cl => (cl.match(SP) || []).forEach(m => cl.indexOf(m) > 8 && kind(core(m)) && pool.add(core(m)))));
     const facts = [...pool], seen = new Set(), made = [];
     for (const {id, c} of byTopic[tp]) for (const cl of clauses(c)) for (const m of mix((cl.match(SP) || []).filter(m => kind(core(m)) && cl.indexOf(m) > 8)).slice(0, 3)) {
@@ -25,6 +24,9 @@
       const opts = mix([ans, ...alts]), tail = (m.match(/[.,;:]+(?=\*\*$)/) || [""])[0];
       made.push({q: id, t: "Вставьте пропущенный факт: «" + strip(cl.replace(m, "_____" + tail)) + "»", o: opts, a: opts.indexOf(ans), e: txt});
     }
-    TESTS.push(...mix(made).slice(0, need));
+    const cnt = {}; TESTS.forEach(t => cnt[t.q] = (cnt[t.q] || 0) + 1);
+    const first = [], rest = []; // сначала каждому вопросу минимум MIN тестов, потом добираем до CAP
+    mix(made).forEach(t => (cnt[t.q] = (cnt[t.q] || 0)) < MIN ? (cnt[t.q]++, first.push(t)) : rest.push(t));
+    TESTS.push(...first, ...rest.slice(0, Math.max(0, need - first.length)));
   }
 })();
