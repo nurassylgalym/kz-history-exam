@@ -23,12 +23,12 @@ async function allow(env, key, limit, ttl) {
   return ++e.n <= limit;
 }
 
-async function gemini(env, path, body) {
+async function gemini(env, path, body, ms) {
   const r = await fetch(GEMINI + path, {
     method: body ? "POST" : "GET",
     headers: {"x-goog-api-key": env.GEMINI_API_KEY, ...(body ? {"Content-Type": "application/json"} : {})},
     body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(body ? 14000 : 8000),
+    signal: AbortSignal.timeout(ms || (body ? 14000 : 8000)),
   });
   if (!r.ok) throw Object.assign(new Error("gemini " + r.status), {status: r.status});
   return r.json();
@@ -51,18 +51,36 @@ async function models(env) {
   return ok ? [ok, ...list.filter(m => m !== ok)] : list;
 }
 
+// Минимум размышлений: у 2.5 это бюджет, у 3.x уровень; при 400 модель вызывается без этой настройки.
+const thinking = model => /-2\.5-/.test(model) ? {thinkingBudget: 0} : /-([3-9])\./.test(model) ? {thinkingLevel: "minimal"} : null;
+
+async function call(env, model, body, think = true, ms) {
+  const t = think && thinking(model), cfg = t ? {...body.generationConfig, thinkingConfig: t} : body.generationConfig;
+  try { return await gemini(env, `models/${model}:generateContent`, {...body, generationConfig: cfg}, ms); }
+  catch (e) { if (t && e.status === 400) return call(env, model, body, false, ms); throw e; }
+}
+
 // Вызывает первую модель, которая ответила; 429 прерывает перебор.
 async function generate(env, body, tried) {
   let last;
   for (const model of (await models(env).catch(() => ["gemini-flash-latest"])).slice(0, 4)) {
     try {
-      const cfg = /-2\.5-/.test(model) ? {...body.generationConfig, thinkingConfig: {thinkingBudget: 0}} : body.generationConfig;
-      const d = await gemini(env, `models/${model}:generateContent`, {...body, generationConfig: cfg});
+      const d = await call(env, model, body);
       modelCache.ok = model;
       return {model, text: d.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "{}"};
     } catch (e) { last = e; tried.push(model + ":" + (e.status || e.name)); if (e.status === 429) break; }
   }
   throw last;
+}
+
+// Диагностика: одновременно пробует каждую модель на коротком запросе.
+async function probe(env) {
+  const body = {contents: [{role: "user", parts: [{text: "Ответь одним словом: ок"}]}], generationConfig: {maxOutputTokens: 16}};
+  return Promise.all((await models(env)).map(async model => {
+    const t0 = Date.now();
+    try { await call(env, model, body, true, 12000); return {model, ok: true, ms: Date.now() - t0}; }
+    catch (e) { return {model, ok: false, status: e.status || e.name, ms: Date.now() - t0}; }
+  }));
 }
 
 function prompt({qid, question, answer, ref, lang}) {
@@ -93,7 +111,7 @@ export default {
 
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {
-      try { return json({ok: true, model: (await models(env))[0]}, 200, cors); }
+      try { return json({ok: true, model: (await models(env))[0], ...(url.searchParams.has("probe") ? {probe: await probe(env)} : {})}, 200, cors); }
       catch (e) { return json({ok: false, error: "gemini", status: e.status || 0}, 502, cors); }
     }
     if (request.method !== "POST") return json({error: "method"}, 405, cors);
