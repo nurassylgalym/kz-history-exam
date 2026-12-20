@@ -40,7 +40,7 @@ const label = (layer, text, cls, dir, off) => layer.bindTooltip(text, {permanent
 function mkMap(el, opts = {}) {
   if (!window.L) { el.innerHTML = `<p class="small muted" style="padding:16px">${esc(T("map_off"))}</p>`; return null; }
   const Lf = window.L, dark = document.documentElement.dataset.theme === "dark";
-  const m = Lf.map(el, {minZoom: 2, maxZoom: 9, scrollWheelZoom: false, worldCopyJump: true, maxBounds: [[-75, -400], [88, 400]], maxBoundsViscosity: .7})
+  const m = Lf.map(el, {minZoom: 2, maxZoom: 9, scrollWheelZoom: false, dragging: !Lf.Browser.mobile, worldCopyJump: true, maxBounds: [[-75, -400], [88, 400]], maxBoundsViscosity: .7})
     .setView(opts.center || [46, 66], opts.zoom || 3);
   Lf.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${TILES[dark ? "dark" : "light"]}/MapServer/tile/{z}/{y}/{x}`, {attribution: "Tiles &copy; Esri"}).addTo(m);
   const modern = Lf.layerGroup();

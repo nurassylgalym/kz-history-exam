@@ -123,3 +123,36 @@ input[type=text],input[type=password],select{width:100%;padding:9px 10px;border:
 @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 .tag.no{color:var(--clay);border-color:var(--clay)}
 .author{max-width:62ch;line-height:1.65}
+/* mobile */
+html{-webkit-text-size-adjust:100%}body{overflow-x:hidden;-webkit-tap-highlight-color:transparent}
+button,a,.opt,select{touch-action:manipulation}
+.grade,.sum,.tbl{overflow-x:auto}
+@media(max-width:700px){
+ body{font-size:16px}
+ .top{flex-wrap:nowrap;justify-content:space-between;padding:8px 12px;gap:8px;position:static}
+ .brand{font-size:1rem;min-width:0}#brand-t{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+ .ctl{flex:none}.ico{width:40px;height:40px}
+ #langs button{padding:0 10px;height:38px;min-width:42px}
+ #nav{position:fixed;left:0;right:0;bottom:0;z-index:60;flex-wrap:nowrap;gap:0;background:var(--paper);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+ #nav a{flex:1;min-width:0;text-align:center;padding:14px 2px;font-size:.78rem;border-radius:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ #nav a.on{box-shadow:inset 0 3px 0 var(--sun)}
+ main{padding:16px 14px calc(84px + env(safe-area-inset-bottom))}
+ .foot{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+ h1{font-size:1.6rem}h2{font-size:1.25rem}
+ .map{height:300px}.map.sm{height:260px}
+ .slider .yr{font-size:1.6rem;flex-wrap:wrap;gap:2px 10px}
+ .ticks{font-size:.68rem}
+ input[type=range]{height:40px}
+ .note .stick{order:2}.note .body{max-width:none}
+ .qrow{display:grid;grid-template-columns:2.6ch 1fr auto;gap:2px 10px;padding:13px 2px;align-items:center}
+ .qrow .qn{grid-row:1/3}.qrow .t{grid-column:2}.qrow .y{grid-column:2;grid-row:2;font-size:.8rem}.qrow .tag{grid-column:3;grid-row:1/3}
+ .qlist a{padding:12px 2px}
+ .cards{grid-template-columns:1fr}.cards a,.cards button{padding:16px 14px}
+ .btn{padding:13px 18px;min-height:46px}.acts .btn,.row .btn{flex:1 1 140px;text-align:center}
+ .opt{padding:14px;min-height:48px}
+ textarea{min-height:260px;font-size:16px}
+ .timer{float:none;display:block;margin:6px 0}
+ .grade{padding:12px}.grade table{font-size:.85rem}
+ .leaflet-control-zoom a{width:36px;height:36px;line-height:36px}
+ .mctl button{padding:10px 12px;font-size:.85rem}
+}

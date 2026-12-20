@@ -2,7 +2,7 @@
 // Перевод конспектов и тестов на казахский и английский: русский оригинал уходит в Worker (/translate),
 // результат кэшируется в браузере, поэтому каждый текст переводится один раз.
 const XL = (() => {
-  const mem = {}, pend = {}, LIM = 9000;
+  const mem = {}, pend = {}, LIM = 3500;
   const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
   const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const base = () => (window.KZ_PROXY || "").replace(/\/$/, "");
@@ -13,7 +13,7 @@ const XL = (() => {
     if (!r.ok) throw new Error("http_" + r.status);
     return (await r.json()).items;
   }
-  const chunks = a => { const out = []; let cur = [], n = 0; for (const s of a) { if (cur.length && (n + s.length > LIM || cur.length >= 70)) { out.push(cur); cur = []; n = 0; } cur.push(s); n += s.length; } if (cur.length) out.push(cur); return out; };
+  const chunks = a => { const out = []; let cur = [], n = 0; for (const s of a) { if (cur.length && (n + s.length > LIM || cur.length >= 30)) { out.push(cur); cur = []; n = 0; } cur.push(s); n += s.length; } if (cur.length) out.push(cur); return out; };
   const translate = async (lang, flat) => (await Promise.all(chunks(flat).map(c => post(lang, c)))).flat();
   const once = (k, fn) => pend[k] || (pend[k] = fn().finally(() => delete pend[k]));
 

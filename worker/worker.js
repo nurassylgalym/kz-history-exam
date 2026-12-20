@@ -7,7 +7,7 @@ const GEMINI = "https://generativelanguage.googleapis.com/v1beta/";
 const SKEYS = ["time", "territory", "economy", "society", "politics", "culture"];
 const LANGS = {ru: "русском", kk: "казахском", en: "английском"};
 const memory = new Map();
-let modelCache = {list: null, at: 0, ok: ""};
+let modelCache = {list: null, at: 0, ok: {}, bad: {}};
 
 const json = (data, status, cors) => new Response(JSON.stringify(data), {status, headers: {"Content-Type": "application/json", ...cors}});
 
@@ -34,8 +34,9 @@ async function gemini(env, path, body, ms) {
   return r.json();
 }
 
-// Список доступных flash-моделей от новой к старой; последняя рабочая идёт первой.
-async function models(env) {
+// Доступные flash-модели; kind "lite" ставит облегчённые первыми (быстрые и с большей квотой), "flash" наоборот.
+// Модель, которая упала (429, 503, таймаут), пропускается 5 минут; последняя рабочая идёт первой.
+async function models(env, kind = "flash") {
   if (env.GEMINI_MODEL) return [env.GEMINI_MODEL];
   if (!modelCache.list || Date.now() - modelCache.at > 6 * 36e5) {
     const version = n => parseFloat(n.match(/gemini-([\d.]+)/)[1]);
@@ -45,11 +46,13 @@ async function models(env) {
       .map(m => m.name.replace("models/", ""))
       .filter(n => /^gemini-\d+(\.\d+)?-flash(-lite)?$/.test(n))
       .sort((a, b) => version(b) - version(a) || a.length - b.length);
-    const lite = list.filter(n => n.endsWith("-lite"));
-    modelCache = {list: [...list.filter(n => !lite.includes(n)).slice(0, 3), ...lite.slice(0, 2), "gemini-flash-latest"], at: Date.now(), ok: ""};
+    const lite = list.filter(n => n.endsWith("-lite")), full = list.filter(n => !lite.includes(n));
+    modelCache = {...modelCache, list: {flash: [...full.slice(0, 3), ...lite.slice(0, 2)], lite: [...lite.slice(0, 2), ...full.slice(0, 3)]}, at: Date.now()};
   }
-  const {list, ok} = modelCache;
-  return ok ? [ok, ...list.filter(m => m !== ok)] : list;
+  const all = [...modelCache.list[kind], "gemini-flash-latest"], now = Date.now();
+  const good = all.filter(m => !(modelCache.bad[m] > now)), ok = modelCache.ok[kind];
+  const order = good.length ? good : all;
+  return ok && order.includes(ok) ? [ok, ...order.filter(m => m !== ok)] : order;
 }
 
 // Минимум размышлений: у 2.5 это бюджет, у 3.x уровень; при 400 модель вызывается без этой настройки.
@@ -62,16 +65,19 @@ async function call(env, model, body, think = true, ms) {
 }
 
 // Вызывает первую модель, которая ответила (у каждой модели своя квота, поэтому 429 не прерывает перебор).
-async function generate(env, body, tried) {
+async function generate(env, body, tried, kind, ms) {
   let last;
   const start = Date.now();
-  for (const model of (await models(env).catch(() => ["gemini-flash-latest"])).slice(0, 5)) {
-    if (Date.now() - start > 38000) break;
+  for (const model of (await models(env, kind).catch(() => ["gemini-flash-latest"])).slice(0, 5)) {
+    if (Date.now() - start > 35000) break;
     try {
-      const d = await call(env, model, body);
-      modelCache.ok = model;
+      const d = await call(env, model, body, true, ms);
+      modelCache.ok[kind] = model;
       return {model, text: d.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "{}"};
-    } catch (e) { last = e; tried.push(model + ":" + (e.status || e.name)); }
+    } catch (e) {
+      last = e; tried.push(model + ":" + (e.status || e.name));
+      if (e.status !== 400) modelCache.bad[model] = Date.now() + 3e5;
+    }
   }
   throw last;
 }
@@ -79,7 +85,7 @@ async function generate(env, body, tried) {
 // Диагностика: одновременно пробует каждую модель на коротком запросе.
 async function probe(env) {
   const body = {contents: [{role: "user", parts: [{text: "Ответь одним словом: ок"}]}], generationConfig: {maxOutputTokens: 16}};
-  return Promise.all((await models(env)).map(async model => {
+  return Promise.all((await models(env, "lite")).map(async model => {
     const t0 = Date.now();
     try { await call(env, model, body, true, 12000); return {model, ok: true, ms: Date.now() - t0}; }
     catch (e) { return {model, ok: false, status: e.status || e.name, ms: Date.now() - t0}; }
@@ -114,7 +120,7 @@ export default {
 
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {
-      try { return json({ok: true, model: (await models(env))[0], ...(url.searchParams.has("probe") ? {probe: await probe(env)} : {})}, 200, cors); }
+      try { return json({ok: true, model: (await models(env, "lite"))[0], ...(url.searchParams.has("probe") ? {probe: await probe(env)} : {})}, 200, cors); }
       catch (e) { return json({ok: false, error: "gemini", status: e.status || 0}, 502, cors); }
     }
     if (request.method !== "POST") return json({error: "method"}, 405, cors);
@@ -134,7 +140,7 @@ export default {
       };
       const tried = [];
       try {
-        const out = JSON.parse((await generate(env, body, tried)).text.replace(/^```json|```$/g, ""));
+        const out = JSON.parse((await generate(env, body, tried, "lite", 30000)).text.replace(/^```json|```$/g, ""));
         if (!Array.isArray(out) || out.length !== items.length) throw new Error("shape");
         return json({items: out.map(x => String(x))}, 200, cors);
       } catch (e) { return json({error: "gemini", tried}, 502, cors); }
@@ -159,7 +165,7 @@ export default {
     };
     const tried = [];
     try {
-      const {model, text} = await generate(env, body, tried);
+      const {model, text} = await generate(env, body, tried, "flash", 20000);
       return json({model, ...clean(JSON.parse(text.replace(/^```json|```$/g, "")))}, 200, cors);
     } catch (e) {
       return json({error: "gemini", tried}, 502, cors);
