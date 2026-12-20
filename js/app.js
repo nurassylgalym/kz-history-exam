@@ -16,6 +16,7 @@ const L = o => (o && (o[lang] || o.ru)) || "";
 const fmtYear = y => y < 0 ? Math.abs(y) + " " + T("bc") : String(y);
 const learned = () => new Set(store.get("kz_learned", []));
 const resolve = id => ALIAS[id] || id;
+const trFail = {};
 const hasContent = id => !!(CONTENT[resolve(id)]);
 let maps = [], timers = [];
 const cleanup = () => { maps.forEach(m => { try { m.remove(); } catch (e) {} }); maps = []; timers.forEach(clearInterval); timers = []; };
@@ -127,12 +128,12 @@ function home(app) {
 
 /* ---------- список конспектов ---------- */
 function notes(app) {
-  const ln = learned(); const ready = QS.filter(q => hasContent(q.id)).length;
-  app.innerHTML = `<h1>${esc(T("nav_notes"))}</h1><p class="muted">${esc(T("progress", {a: [...ln].filter(x => QBY[x]).length, b: QS.length}))} · ${esc(T("ready"))}: ${ready}</p>` +
+  const ln = learned();
+  app.innerHTML = `<h1>${esc(T("nav_notes"))}</h1><p class="muted">${esc(T("progress", {a: [...ln].filter(x => QBY[x]).length, b: QS.length}))}</p>` +
   TOPICS.map(tp => { const qs = QS.filter(q => q.topic === tp.id);
     return `<section class="topic"><h2>${tp.id}. ${esc(L(tp))}<span>${esc(T("q_count", {n: qs.length}))}</span></h2>` +
     qs.map(q => { const ok = hasContent(q.id);
-      return `<a class="qrow ${ok ? "" : "off"}" href="#/note/${q.id}"><span class="qn">${q.id}</span><span class="t">${esc(L(q.n))}</span><span class="y">${q.y[1] - q.y[0] > 5000 ? "" : esc(fmtYear(q.y[0]) + (q.y[0] !== q.y[1] ? "–" + fmtYear(q.y[1]) : ""))}</span>${ln.has(q.id) ? `<span class="tag done">${esc(T("learned"))}</span>` : ok ? `<span class="tag">${esc(T("ready"))}</span>` : ""}</a>`; }).join("") + `</section>`; }).join("");
+      return `<a class="qrow ${ok ? "" : "off"}" href="#/note/${q.id}"><span class="qn">${q.id}</span><span class="t">${esc(L(q.n))}</span><span class="y">${q.y[1] - q.y[0] > 5000 ? "" : esc(fmtYear(q.y[0]) + (q.y[0] !== q.y[1] ? "–" + fmtYear(q.y[1]) : ""))}</span>${ok ? (ln.has(q.id) ? `<span class="tag done">${esc(T("tag_read"))}</span>` : `<span class="tag no">${esc(T("tag_unread"))}</span>`) : ""}</a>`; }).join("") + `</section>`; }).join("");
 }
 
 /* ---------- конспект ---------- */
@@ -140,11 +141,12 @@ function note(app, id) {
   const q = QBY[id]; if (!q) { location.hash = "#/notes"; return; }
   const cid = resolve(id), C = CONTENT[cid]; const ln = learned();
   let html = `<div class="crumbs"><a href="#/notes">${esc(T("back_notes"))}</a> / ${esc(L(TOPICS[q.topic - 1]))}</div><div class="note"><div class="body"><h1>${q.id}. ${esc(L(q.n))}</h1>`;
+  let tr = null;
   if (!C) html += `<p class="warn">${esc(T("no_content"))}</p>`;
   else {
-    const c = C[lang] || C.ru; const fb = !C[lang];
+    tr = lang !== "ru" && !C[lang] ? XL.noteGet(lang, cid) : null; const c = C[lang] || tr || C.ru;
     if (id !== cid) html += `<p class="warn">${esc(T("same_as", {n: cid}))}</p>`;
-    if (fb) html += `<p class="warn">${esc(T("fallback"))}</p>`;
+    if (lang !== "ru" && !C[lang]) html += `<p class="warn" id="trs">${esc(T(tr ? "tr_ai" : trFail[lang + cid] ? "tr_fail" : "tr_wait"))}</p>`;
     const secs = [["time", "sec_time"], ["territory", "sec_territory"], ["economy", "sec_economy"], ["society", "sec_society"], ["politics", "sec_politics"]];
     const ul = a => `<ul>${a.map(x => `<li>${md(x)}</li>`).join("")}</ul>`;
     secs.forEach(([k, tk], i) => { html += `<section class="sec"><h2><span class="num">${i + 1}</span>${esc(T(tk))}</h2>${ul(c[k])}</section>`; });
@@ -169,6 +171,10 @@ function note(app, id) {
     }
     $("#lg").innerHTML = as.map(a => `<li><span class="sw" style="background:${a.c}"></span>${esc(L(a.n))} <span class="muted">${esc(fmtYear(a.y[0]))}–${esc(fmtYear(a.y[1]))}</span></li>`).join("") + ps.map(p => `<li><span class="sw" style="background:#E0A81C;border-radius:50%"></span>${esc(L(p.n))}</li>`).join("");
   } else { $("#nm").innerHTML = `<p class="small muted" style="padding:14px">${esc(T("none_map"))}</p>`; }
+  if (C && lang !== "ru" && !C[lang] && !tr && !trFail[lang + cid]) {
+    const want = lang, at = location.hash;
+    XL.note(want, cid).catch(() => { trFail[want + cid] = 1; }).finally(() => { if (lang === want && location.hash === at) note(app, id); });
+  }
   $("#lbtn").addEventListener("click", () => { const s = learned(); s.has(id) ? s.delete(id) : s.add(id); store.set("kz_learned", [...s]); note(app, id); });
 }
 
@@ -179,7 +185,7 @@ function testsList(app) {
   const wrong = store.get("kz_wrong", []);
   const cnt = tp => TESTS.filter(t => QBY[t.q] && QBY[t.q].topic === tp).length;
   app.innerHTML = `<h1>${esc(T("tests"))}</h1><p class="muted">${esc(T("tests_lead"))}</p><div class="cards">
-  <a class="big" href="#/test/all"><h3>${esc(T("test_all"))}</h3><span class="muted">${esc(T("test_all_d"))}</span></a>
+  <a class="big" href="#/test/all"><h3>${esc(T("test_all"))}</h3><span class="muted">${esc(T("test_all_d", {n: TESTS.length}))}</span></a>
   ${wrong.length ? `<a href="#/test/wrong"><h3>${esc(T("test_wrong"))}</h3><span class="muted">${esc(T("test_wrong_d", {n: wrong.length}))}</span></a>` : ""}
   ${TOPICS.map(tp => { const n = cnt(tp.id); return n ? `<a href="#/test/topic/${tp.id}"><h3>${tp.id}. ${esc(L(tp))}</h3><span class="muted">${esc(T("test_topic_d", {n}))}</span></a>` : `<div style="padding:14px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);opacity:.5"><h3>${tp.id}. ${esc(L(tp))}</h3><span class="muted">${esc(T("no_bank"))}</span></div>`; }).join("")}</div>`;
 }
@@ -187,28 +193,35 @@ function runTest(app, kind, arg) {
   let pool;
   if (kind === "topic") pool = TESTS.filter(t => QBY[t.q] && QBY[t.q].topic === +arg);
   else if (kind === "wrong") { const w = new Set(store.get("kz_wrong", [])); pool = TESTS.filter(t => w.has(tkey(t))); }
-  else pool = shuffle(TESTS).slice(0, 20);
+  else pool = TESTS;
   if (!pool.length) { app.innerHTML = `<h1>${esc(T("tests"))}</h1><p>${esc(T("empty_bank"))}</p><a class="btn ghost" href="#/tests">${esc(T("to_tests"))}</a>`; return; }
-  const qs = shuffle(pool).map(t => { const idx = shuffle(t.o.map((_, i) => i)); return {t, opts: idx.map(i => t.o[i]), ans: idx.indexOf(t.a)}; });
+  const qs = shuffle(pool).map(t => { const idx = shuffle(t.o.map((_, i) => i)); return {t, idx, ans: idx.indexOf(t.a)}; });
+  const V = x => { const v = (lang !== "ru" && XL.testGet(lang, x.t)) || x.t; return {t: v.t, e: v.e, opts: x.idx.map(k => v.o[k])}; };
   let i = 0, score = 0; const bad = [];
-  const show = () => {
+  const show = async () => {
     const x = qs[i];
+    if (lang !== "ru" && !XL.testGet(lang, x.t)) {
+      app.innerHTML = `<div class="qbox"><p class="muted">${esc(T("tr_wait"))}</p></div>`;
+      const at = location.hash; await XL.ensure(lang, qs.slice(i, i + 12).map(q => q.t)).catch(() => {}); if (location.hash !== at) return;
+    }
+    if (lang !== "ru") XL.ensure(lang, qs.slice(i + 1, i + 25).map(q => q.t)).catch(() => {});
+    const v = V(x);
     app.innerHTML = `<div class="qbox"><div class="muted small">${esc(T("q_of", {n: i + 1, m: qs.length}))}</div><div class="bar"><i style="width:${i / qs.length * 100}%"></i></div>
-    <h2>${esc(x.t.t)}</h2><div class="opts">${x.opts.map((o, k) => `<button class="opt" data-k="${k}">${esc(o)}</button>`).join("")}</div><div id="fb"></div></div>`;
+    <h2>${esc(v.t)}</h2><div class="opts">${v.opts.map((o, k) => `<button class="opt" data-k="${k}">${esc(o)}</button>`).join("")}</div><div id="fb"></div></div>`;
     app.querySelectorAll(".opt").forEach(b => b.addEventListener("click", () => {
       const k = +b.dataset.k, ok = k === x.ans;
       app.querySelectorAll(".opt").forEach((o, j) => { o.disabled = true; if (j === x.ans) o.classList.add("ok"); else if (j === k) o.classList.add("bad"); });
       const w = new Set(store.get("kz_wrong", []));
       if (ok) { score++; w.delete(tkey(x.t)); } else { bad.push(x); w.add(tkey(x.t)); }
       store.set("kz_wrong", [...w]);
-      $("#fb").innerHTML = `<div class="fb ${ok ? "" : "bad"}"><b>${esc(ok ? T("correct") : T("wrong"))}.</b> ${esc(x.t.e)} <a href="#/note/${x.t.q}">${x.t.q}</a></div><button class="btn" id="nx">${esc(i + 1 < qs.length ? T("next") : T("finish"))}</button>`;
+      $("#fb").innerHTML = `<div class="fb ${ok ? "" : "bad"}"><b>${esc(ok ? T("correct") : T("wrong"))}.</b> ${esc(v.e)} <a href="#/note/${x.t.q}">${x.t.q}</a></div><button class="btn" id="nx">${esc(i + 1 < qs.length ? T("next") : T("finish"))}</button>`;
       $("#nx").addEventListener("click", () => { i++; i < qs.length ? show() : done(); }); $("#nx").focus();
     }));
   };
   const done = () => {
     const p = Math.round(score / qs.length * 100);
     app.innerHTML = `<div class="qbox"><h1>${esc(T("result"))}</h1><div class="res">${score} / ${qs.length} · ${p}%</div>
-    ${bad.length ? `<h3>${esc(T("wrong_list"))}</h3>` + bad.map(x => `<div class="fb bad"><b>${esc(x.t.t)}</b><br>${esc(T("right_ans"))}: ${esc(x.opts[x.ans])}. ${esc(x.t.e)} <a href="#/note/${x.t.q}">${x.t.q}</a></div>`).join("") : `<p>${esc(T("all_right"))}</p>`}
+    ${bad.length ? `<h3>${esc(T("wrong_list"))}</h3>` + bad.map(x => { const v = V(x); return `<div class="fb bad"><b>${esc(v.t)}</b><br>${esc(T("right_ans"))}: ${esc(v.opts[x.ans])}. ${esc(v.e)} <a href="#/note/${x.t.q}">${x.t.q}</a></div>`; }).join("") : `<p>${esc(T("all_right"))}</p>`}
     <div class="row"><a class="btn" href="javascript:location.reload()">${esc(T("retry"))}</a><a class="btn ghost" href="#/tests">${esc(T("to_tests"))}</a></div></div>`;
   };
   show();
@@ -313,6 +326,7 @@ function ticket(app, ids, timer) {
 function settings(app) {
   app.innerHTML = `<div class="exam"><h1>${esc(T("settings"))}</h1><h2>${esc(T("ai_h"))}</h2><p class="muted small">${esc(T("ai_d"))}</p>
   <div class="row"><button class="btn ghost" id="ck">${esc(T("ai_check"))}</button></div><p id="st" class="small">${esc(proxy() ? "" : T("ai_off"))}</p>
+  <h2>${esc(T("author_h"))}</h2><p class="author">${esc(T("author_t"))}</p>
   <h2>${esc(T("reset"))}</h2><button class="btn ghost" id="rs">${esc(T("reset"))}</button></div>`;
   const say = s => $("#st").textContent = s;
   $("#rs").addEventListener("click", () => { store.del("kz_learned"); store.del("kz_wrong"); say(T("reset_ok")); });

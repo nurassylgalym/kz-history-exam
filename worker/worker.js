@@ -1,13 +1,13 @@
 // Cloudflare Worker: проверка экзаменационных ответов через Gemini.
 // Ключ Gemini хранится только здесь, как секрет GEMINI_API_KEY; в браузер он не попадает.
-// Переменные (необязательные): ALLOWED_ORIGINS (через запятую), GEMINI_MODEL, LIMIT_PER_HOUR, DAILY_LIMIT.
+// Переменные (необязательные): ALLOWED_ORIGINS (через запятую), GEMINI_MODEL, LIMIT_PER_HOUR, DAILY_LIMIT, TRANSLATE_PER_HOUR, TRANSLATE_DAILY.
 // Необязательный KV-биндинг RL включает общий лимит между серверами Cloudflare.
 
 const GEMINI = "https://generativelanguage.googleapis.com/v1beta/";
 const SKEYS = ["time", "territory", "economy", "society", "politics", "culture"];
 const LANGS = {ru: "русском", kk: "казахском", en: "английском"};
 const memory = new Map();
-let modelCache = {name: "", at: 0};
+let modelCache = {list: null, at: 0, ok: ""};
 
 const json = (data, status, cors) => new Response(JSON.stringify(data), {status, headers: {"Content-Type": "application/json", ...cors}});
 
@@ -28,24 +28,41 @@ async function gemini(env, path, body) {
     method: body ? "POST" : "GET",
     headers: {"x-goog-api-key": env.GEMINI_API_KEY, ...(body ? {"Content-Type": "application/json"} : {})},
     body: body ? JSON.stringify(body) : undefined,
-    signal: AbortSignal.timeout(body ? 22000 : 8000),
+    signal: AbortSignal.timeout(body ? 14000 : 8000),
   });
   if (!r.ok) throw Object.assign(new Error("gemini " + r.status), {status: r.status});
   return r.json();
 }
 
-async function pickModel(env) {
-  if (env.GEMINI_MODEL) return env.GEMINI_MODEL;
-  if (modelCache.name && Date.now() - modelCache.at < 6 * 36e5) return modelCache.name;
-  const version = n => parseFloat(n.match(/gemini-([\d.]+)/)[1]);
-  const d = await gemini(env, "models?pageSize=200");
-  const best = (d.models || [])
-    .filter(m => (m.supportedGenerationMethods || []).includes("generateContent"))
-    .map(m => m.name.replace("models/", ""))
-    .filter(n => /^gemini-\d+(\.\d+)?-flash$/.test(n))
-    .sort((a, b) => version(b) - version(a))[0];
-  modelCache = {name: best || "gemini-flash-latest", at: Date.now()};
-  return modelCache.name;
+// Список доступных flash-моделей от новой к старой; последняя рабочая идёт первой.
+async function models(env) {
+  if (env.GEMINI_MODEL) return [env.GEMINI_MODEL];
+  if (!modelCache.list || Date.now() - modelCache.at > 6 * 36e5) {
+    const version = n => parseFloat(n.match(/gemini-([\d.]+)/)[1]);
+    const d = await gemini(env, "models?pageSize=200");
+    const list = (d.models || [])
+      .filter(m => (m.supportedGenerationMethods || []).includes("generateContent"))
+      .map(m => m.name.replace("models/", ""))
+      .filter(n => /^gemini-\d+(\.\d+)?-flash(-lite)?$/.test(n))
+      .sort((a, b) => version(b) - version(a) || a.length - b.length);
+    modelCache = {list: [...list.slice(0, 4), "gemini-flash-latest"], at: Date.now(), ok: ""};
+  }
+  const {list, ok} = modelCache;
+  return ok ? [ok, ...list.filter(m => m !== ok)] : list;
+}
+
+// Вызывает первую модель, которая ответила; 429 прерывает перебор.
+async function generate(env, body, tried) {
+  let last;
+  for (const model of (await models(env).catch(() => ["gemini-flash-latest"])).slice(0, 4)) {
+    try {
+      const cfg = /-2\.5-/.test(model) ? {...body.generationConfig, thinkingConfig: {thinkingBudget: 0}} : body.generationConfig;
+      const d = await gemini(env, `models/${model}:generateContent`, {...body, generationConfig: cfg});
+      modelCache.ok = model;
+      return {model, text: d.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "{}"};
+    } catch (e) { last = e; tried.push(model + ":" + (e.status || e.name)); if (e.status === 429) break; }
+  }
+  throw last;
 }
 
 function prompt({qid, question, answer, ref, lang}) {
@@ -76,18 +93,36 @@ export default {
 
     const url = new URL(request.url);
     if (request.method === "GET" && url.pathname === "/health") {
-      try { return json({ok: true, model: await pickModel(env)}, 200, cors); }
+      try { return json({ok: true, model: (await models(env))[0]}, 200, cors); }
       catch (e) { return json({ok: false, error: "gemini", status: e.status || 0}, 502, cors); }
     }
     if (request.method !== "POST") return json({error: "method"}, 405, cors);
 
-    const ip = request.headers.get("CF-Connecting-IP") || "?";
-    const hourly = +env.LIMIT_PER_HOUR || 20, daily = +env.DAILY_LIMIT || 1500;
-    if (!(await allow(env, "ip:" + ip, hourly, 3600)) || !(await allow(env, "day:" + new Date().toISOString().slice(0, 10), daily, 86400)))
-      return json({error: "rate"}, 429, cors);
-
+    const ip = request.headers.get("CF-Connecting-IP") || "?", day = new Date().toISOString().slice(0, 10);
     let b;
     try { b = await request.json(); } catch { return json({error: "json"}, 400, cors); }
+
+    if (url.pathname === "/translate") {
+      const items = Array.isArray(b.items) ? b.items.map(x => String(x)).slice(0, 80) : [], to = {kk: "казахский", en: "английский"}[b.lang];
+      if (!to || !items.length || items.join("").length > 16000) return json({error: "bad_input"}, 400, cors);
+      if (!(await allow(env, "tip:" + ip, +env.TRANSLATE_PER_HOUR || 400, 3600)) || !(await allow(env, "tday:" + day, +env.TRANSLATE_DAILY || 6000, 86400)))
+        return json({error: "rate"}, 429, cors);
+      const body = {
+        contents: [{role: "user", parts: [{text: `Переведи на ${to} язык фрагменты конспекта по истории Казахстана. Верни только JSON-массив строк той же длины и в том же порядке. Сохраняй разметку **жирный**, числа, даты, имена и названия (используй принятые казахские и английские написания). Пиши естественно, без пояснений.\n${JSON.stringify(items)}`}]}],
+        generationConfig: {responseMimeType: "application/json", temperature: 0.1, maxOutputTokens: 8192},
+      };
+      const tried = [];
+      try {
+        const out = JSON.parse((await generate(env, body, tried)).text.replace(/^```json|```$/g, ""));
+        if (!Array.isArray(out) || out.length !== items.length) throw new Error("shape");
+        return json({items: out.map(x => String(x))}, 200, cors);
+      } catch (e) { return json({error: e.status === 429 ? "rate" : "gemini", tried}, e.status === 429 ? 429 : 502, cors); }
+    }
+
+    const hourly = +env.LIMIT_PER_HOUR || 20, daily = +env.DAILY_LIMIT || 1500;
+    if (!(await allow(env, "ip:" + ip, hourly, 3600)) || !(await allow(env, "day:" + day, daily, 86400)))
+      return json({error: "rate"}, 429, cors);
+
     const answer = String(b.answer || "").trim();
     if (answer.length < 20 || answer.length > 12000) return json({error: "answer_size"}, 400, cors);
     const input = {
@@ -101,18 +136,10 @@ export default {
       contents: [{role: "user", parts: [{text: prompt(input)}]}],
       generationConfig: {responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 4096},
     };
-    let last; const tried = [];
+    const tried = [];
     try {
-      const first = await pickModel(env).catch(() => "gemini-2.5-flash");
-      for (const model of [...new Set([first, "gemini-2.5-flash"])]) {
-        try {
-          const cfg = /2\.5/.test(model) ? {...body.generationConfig, thinkingConfig: {thinkingBudget: 0}} : body.generationConfig;
-          const d = await gemini(env, `models/${model}:generateContent`, {...body, generationConfig: cfg});
-          const text = d.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "{}";
-          return json({model, ...clean(JSON.parse(text.replace(/^```json|```$/g, "")))}, 200, cors);
-        } catch (e) { last = e; tried.push(model + ":" + (e.status || e.name)); if (e.status === 429) break; }
-      }
-      throw last;
+      const {model, text} = await generate(env, body, tried);
+      return json({model, ...clean(JSON.parse(text.replace(/^```json|```$/g, "")))}, 200, cors);
     } catch (e) {
       return json({error: e.status === 429 ? "rate" : "gemini", tried}, e.status === 429 ? 429 : 502, cors);
     }
