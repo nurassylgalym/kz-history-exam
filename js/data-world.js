@@ -96,3 +96,7 @@ mongol:[[56,30],[60,40],[68,60],[72,100],[70,160],[55,160],[52,142],[48,135],[42
 goldenhorde:[[57,30],[58,50],[56,62],[54,72],[50,76],[46,76],[44,68],[43,60],[41,56],[43,50],[44,46],[44,40],[45,34],[46,30],[49,31]]
 };
 AREAS.forEach(a => { if (AREA_FIX[a.id]) a.pts = AREA_FIX[a.id]; });
+
+// Цвета фоновых государств: у преемников цвет общий (Русь → Москва → Россия синие, Хань … Цин красные).
+const WORLD_COLOR = {persia:"#8A5FB8", alexander:"#D08A2E", parthia:"#A06BC0", han:"#D8453A", roman:"#B8445C", rouran:"#8A8F3A", sasanian:"#6F5BC0", byzantium:"#9A5BA8", tang:"#E0643C", caliphate:"#3A9E5F", uyghur:"#2FA3A8", samanid:"#6BA83A", rus:"#4A7FC1", song:"#D9803F", seljuk:"#CFA32E", karakhitai:"#A9714B", khwarezm:"#3AA79A", chagatai:"#8AA23A", ilkhanate:"#2E8FB0", yuan:"#CF5A45", ottoman:"#5E9E3C", ming:"#D8453A", timurids:"#9A7B3F", muscovy:"#3F7FC4", safavid:"#2A9D8F", bukhara:"#D98E2B", khiva:"#B65FCF", qing:"#C93F55", kokand:"#3FA37A", russia:"#3F7FC4", ussr:"#D13B3B"};
+WORLD.forEach(w => { w.c = WORLD_COLOR[w.id] || "#8497a3"; });

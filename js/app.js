@@ -68,9 +68,9 @@ function mkMap(el, opts = {}) {
 }
 /* Область государства: полигон и подпись в центре. ctx — фоновое государство того времени. */
 function drawArea(m, a, ctx = false) {
-  const Lf = window.L, c = ctx ? "#8497a3" : a.c;
-  const p = Lf.polygon(a.pts, {color: c, weight: ctx ? 1 : 2, dashArray: ctx ? "4 4" : null, fillColor: c, fillOpacity: ctx ? .07 : .25, interactive: !ctx}).addTo(m);
-  label(p, `<span style="color:${ctx ? "" : c}">${esc(L(a.n))}</span>`, ctx ? "ctip" : "atip", "center");
+  const Lf = window.L, c = a.c;
+  const p = Lf.polygon(a.pts, {color: c, weight: ctx ? 1.3 : 2, dashArray: ctx ? "5 4" : null, fillColor: c, fillOpacity: ctx ? .15 : .25, interactive: !ctx}).addTo(m);
+  label(p, `<span style="color:${c}">${esc(L(a.n))}</span>`, ctx ? "ctip" : "atip", "center");
   return p;
 }
 function drawPlace(m, p, minor = false) {
@@ -120,7 +120,8 @@ function home(app) {
       act.forEach(a => drawArea(layer, a));
       activeAt(CITIES, y).forEach(c => drawPlace(layer, c, c.r > 1));
     }
-    $("#hl").innerHTML = act.length ? act.map(a => `<li><span class="sw" style="background:${a.c}"></span><a href="#/note/${a.q[0]}">${esc(L(a.n))}</a></li>`).join("") : `<li class="muted small">${esc(T("none_map"))}</li>`;
+    $("#hl").innerHTML = (act.length ? act.map(a => `<li><span class="sw" style="background:${a.c}"></span><a href="#/note/${a.q[0]}">${esc(L(a.n))}</a></li>`).join("") : `<li class="muted small">${esc(T("none_map"))}</li>`)
+      + activeAt(WORLD, y).map(w => `<li class="muted"><span class="sw dash" style="border-color:${w.c};background:${w.c}33"></span>${esc(L(w.n))}</li>`).join("");
     const qs = QS.filter(q => y >= q.y[0] && y <= q.y[1] && q.id !== 5).slice(0, 14);
     $("#hq").innerHTML = qs.length ? qs.map(q => `<li><a href="#/note/${q.id}"><span class="qn">${q.id}</span><span>${esc(L(q.n))}${hasContent(q.id) ? '<i class="dot"></i>' : ""}</span></a></li>`).join("") : `<li class="muted small">${esc(T("none_q"))}</li>`;
   };
