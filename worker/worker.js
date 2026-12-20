@@ -101,7 +101,7 @@ export default {
       contents: [{role: "user", parts: [{text: prompt(input)}]}],
       generationConfig: {responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 4096},
     };
-    let last;
+    let last; const tried = [];
     try {
       const first = await pickModel(env).catch(() => "gemini-2.5-flash");
       for (const model of [...new Set([first, "gemini-2.5-flash"])]) {
@@ -110,11 +110,11 @@ export default {
           const d = await gemini(env, `models/${model}:generateContent`, {...body, generationConfig: cfg});
           const text = d.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "{}";
           return json({model, ...clean(JSON.parse(text.replace(/^```json|```$/g, "")))}, 200, cors);
-        } catch (e) { last = e; if (e.status === 429) break; }
+        } catch (e) { last = e; tried.push(model + ":" + (e.status || e.name)); if (e.status === 429) break; }
       }
       throw last;
     } catch (e) {
-      return json({error: e.status === 429 ? "rate" : "gemini"}, e.status === 429 ? 429 : 502, cors);
+      return json({error: e.status === 429 ? "rate" : "gemini", tried}, e.status === 429 ? 429 : 502, cors);
     }
   },
 };
