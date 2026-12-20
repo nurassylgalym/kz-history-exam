@@ -33,8 +33,8 @@ function mkMap(el, opts = {}) {
   const Lf = window.L;
   const dark = document.documentElement.dataset.theme === "dark";
   const m = Lf.map(el, {zoomControl: true, scrollWheelZoom: false, attributionControl: true, worldCopyJump: false}).setView([47, 68], 4);
-  Lf.tileLayer(`https://{s}.basemaps.cartocdn.com/${dark ? "dark" : "light"}_nolabels/{z}/{x}/{y}{r}.png`, {maxZoom: 8, minZoom: 3,
-    attribution: '&copy; OpenStreetMap, &copy; CARTO'}).addTo(m);
+  Lf.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Terrain_Base/MapServer/tile/{z}/{y}/{x}", {maxZoom: 8, minZoom: 3,
+    attribution: "Tiles &copy; Esri"}).addTo(m);
   Lf.polygon(KZ_BORDER, {color: dark ? "#cfd8dc" : "#37474f", weight: 1.2, dashArray: "5 5", fill: false, interactive: false}).addTo(m);
   REFS.forEach(r => Lf.marker(r.ll, {interactive: false, icon: Lf.divIcon({className: "", html: `<span style="font:italic 11px var(--f-body);color:${dark ? "#9fb7c4" : "#4a6a7a"};white-space:nowrap">${esc(L(r.n))}</span>`, iconSize: [0, 0]})}).addTo(m));
   maps.push(m);
