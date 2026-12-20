@@ -34,7 +34,17 @@ const BORDERS_URL = "https://cdn.jsdelivr.net/gh/nvkelso/natural-earth-vector@ma
 let bordersData = null;
 const loadBorders = () => bordersData || (bordersData = fetch(BORDERS_URL).then(r => r.json()).catch(() => null));
 const ghost = ll => window.L.marker(ll, {icon: window.L.divIcon({className: "", iconSize: [0, 0]}), interactive: false});
-const label = (layer, text, cls, dir, off) => layer.bindTooltip(text, {permanent: true, direction: dir, className: cls, offset: off || [0, 0], interactive: false});
+const LABS = []; // подписи карты с приоритетом (меньше — важнее): перекрывающиеся скрываются, см. declutter
+const label = (layer, text, cls, dir, off, prio = 2) => { LABS.push({l: layer, p: prio}); return layer.bindTooltip(text, {permanent: true, direction: dir, className: cls, offset: off || [0, 0], interactive: false}); };
+function declutter(m) {
+  for (let i = LABS.length; i--;) if (!LABS[i].l._map) LABS.splice(i, 1);
+  const taken = [];
+  LABS.filter(x => x.l._map === m).sort((a, b) => a.p - b.p).forEach(({l}) => {
+    const e = l.getTooltip() && l.getTooltip().getElement(); if (!e) return;
+    e.classList.remove("lh"); const r = e.getBoundingClientRect(); if (!r.width) return;
+    taken.some(k => r.left < k.right + 3 && r.right > k.left - 3 && r.top < k.bottom + 1 && r.bottom > k.top - 1) ? e.classList.add("lh") : taken.push(r);
+  });
+}
 
 /* Карта мира: светлая или тёмная подложка Esri, современные границы по кнопке, подписи на трёх языках. */
 function mkMap(el, opts = {}) {
@@ -45,10 +55,10 @@ function mkMap(el, opts = {}) {
   Lf.tileLayer(`https://server.arcgisonline.com/ArcGIS/rest/services/${TILES[dark ? "dark" : "light"]}/MapServer/tile/{z}/{y}/{x}`, {attribution: "Tiles &copy; Esri"}).addTo(m);
   const modern = Lf.layerGroup();
   loadBorders().then(g => { if (g) Lf.geoJSON(g, {style: {color: dark ? "#8ea4b1" : "#7b8d98", weight: .8, dashArray: "3 4", fill: false}, interactive: false}).addTo(modern); });
-  MODERN.forEach(c => label(ghost(c.ll).addTo(modern), esc(L(c.n)), "ctry", "center"));
+  MODERN.forEach(c => label(ghost(c.ll).addTo(modern), esc(L(c.n)), "ctry", "center", null, 5));
   Lf.polygon(KZ_BORDER, {color: dark ? "#e3ecf0" : "#37474f", weight: 1.6, dashArray: "6 4", fill: false, interactive: false}).addTo(modern);
-  REFS.forEach(r => label(ghost(r.ll).addTo(modern), esc(L(r.n)), "sea", "center"));
-  const state = {modern: store.get("kz_borders", true)};
+  REFS.forEach(r => label(ghost(r.ll).addTo(modern), esc(L(r.n)), "sea", "center", null, 6));
+  const state = {modern: store.get("kz_borders", false)};
   const sync = () => { state.modern ? modern.addTo(m) : m.removeLayer(modern); el.dataset.z = m.getZoom(); };
   const Ctl = Lf.Control.extend({options: {position: "topright"}, onAdd() {
     const box = Lf.DomUtil.create("div", "mctl leaflet-bar");
@@ -61,7 +71,8 @@ function mkMap(el, opts = {}) {
       else { state.modern = !state.modern; store.set("kz_borders", state.modern); b.setAttribute("aria-pressed", state.modern); sync(); } });
     return box; }});
   new Ctl().addTo(m);
-  m.on("zoomend", () => { el.dataset.z = m.getZoom(); });
+  let dt; m._dc = () => { clearTimeout(dt); dt = setTimeout(() => declutter(m), 40); };
+  m.on("zoomend moveend layeradd", () => { el.dataset.z = m.getZoom(); m._dc(); });
   sync(); maps.push(m);
   setTimeout(() => m.invalidateSize(), 60);
   return m;
@@ -70,13 +81,13 @@ function mkMap(el, opts = {}) {
 function drawArea(m, a, ctx = false) {
   const Lf = window.L, c = a.c;
   const p = Lf.polygon(a.pts, {color: c, weight: ctx ? 1.3 : 2, dashArray: ctx ? "5 4" : null, fillColor: c, fillOpacity: ctx ? .15 : .25, interactive: !ctx}).addTo(m);
-  label(p, `<span style="color:${c}">${esc(L(a.n))}</span>`, ctx ? "ctip" : "atip", "center");
+  label(p, `<span style="color:${c}">${esc(L(a.n))}</span>`, ctx ? "ctip" : "atip", "center", null, ctx ? 3 : 0);
   return p;
 }
 function drawPlace(m, p, minor = false) {
   const Lf = window.L;
   const mk = Lf.circleMarker(p.ll, {radius: minor ? 3.5 : 6, color: "#0F2A3D", weight: 2, fillColor: "#E0A81C", fillOpacity: 1}).addTo(m);
-  label(mk, esc(L(p.n)), "ptip" + (minor ? " minor" : ""), "right", [7, 0]);
+  label(mk, esc(L(p.n)), "ptip" + (minor ? " minor" : ""), "right", [7, 0], minor ? 4 : 1);
   return mk;
 }
 const activeAt = (list, y) => list.filter(x => y >= x.y[0] && y <= x.y[1]);
@@ -108,7 +119,7 @@ function home(app) {
   <div class="slider"><div class="yr"><span id="yv"></span><span class="era" id="ev"></span></div>
   <input type="range" id="ys" min="0" max="${(ANCH.length - 1) * 100}" value="${store.get("kz_slider", 150)}" aria-label="${esc(T("year"))}">
   <div class="ticks">${[0, 2, 3, 5, 7, 9].map(i => `<span>${esc(fmtYear(ANCH[i]))}</span>`).join("")}</div></div></div>
-  <aside class="side"><h3>${esc(T("on_map"))}</h3><ul class="chips" id="hl"></ul><h3>${esc(T("happening"))}</h3><ul class="qlist" id="hq"></ul></aside></div>`;
+  <aside class="side"><h3>${esc(T("on_map"))}</h3><label class="tgl"><input type="checkbox" id="bg"${store.get("kz_bg", true) ? " checked" : ""}> ${esc(T("bg_states"))}</label><ul class="chips" id="hl"></ul><h3>${esc(T("happening"))}</h3><ul class="qlist" id="hq"></ul></aside></div>`;
   const m = mkMap($("#hm")); const layer = m ? window.L.layerGroup().addTo(m) : null;
   const upd = () => {
     const v = +$("#ys").value; store.set("kz_slider", v); const y = sliderToYear(v);
@@ -116,16 +127,17 @@ function home(app) {
     const act = AREAS.filter(a => y >= a.y[0] && y <= a.y[1]);
     if (layer) {
       layer.clearLayers();
-      activeAt(WORLD, y).forEach(w => drawArea(layer, w, true));
+      if ($("#bg").checked) activeAt(WORLD, y).forEach(w => drawArea(layer, w, true));
       act.forEach(a => drawArea(layer, a));
       activeAt(CITIES, y).forEach(c => drawPlace(layer, c, c.r > 1));
+      m._dc();
     }
     $("#hl").innerHTML = (act.length ? act.map(a => `<li><span class="sw" style="background:${a.c}"></span><a href="#/note/${a.q[0]}">${esc(L(a.n))}</a></li>`).join("") : `<li class="muted small">${esc(T("none_map"))}</li>`)
-      + activeAt(WORLD, y).map(w => `<li class="muted"><span class="sw dash" style="border-color:${w.c};background:${w.c}33"></span>${esc(L(w.n))}</li>`).join("");
+      + ($("#bg").checked ? activeAt(WORLD, y) : []).map(w => `<li class="muted"><span class="sw dash" style="border-color:${w.c};background:${w.c}33"></span>${esc(L(w.n))}</li>`).join("");
     const qs = QS.filter(q => y >= q.y[0] && y <= q.y[1] && q.id !== 5).slice(0, 14);
     $("#hq").innerHTML = qs.length ? qs.map(q => `<li><a href="#/note/${q.id}"><span class="qn">${q.id}</span><span>${esc(L(q.n))}${hasContent(q.id) ? '<i class="dot"></i>' : ""}</span></a></li>`).join("") : `<li class="muted small">${esc(T("none_q"))}</li>`;
   };
-  $("#ys").addEventListener("input", upd); upd();
+  $("#ys").addEventListener("input", upd); $("#bg").addEventListener("change", e => { store.set("kz_bg", e.target.checked); upd(); }); upd();
 }
 
 /* ---------- список конспектов ---------- */
@@ -170,7 +182,7 @@ function note(app, id) {
       if (near) { activeAt(WORLD, mid).forEach(w => drawArea(m, w, true)); activeAt(CITIES, mid).filter(c => c.r === 1).forEach(c => drawPlace(m, c, true)); }
       as.forEach(a => g.addLayer(drawArea(m, a))); ps.forEach(p => g.addLayer(drawPlace(m, p)));
       focus = () => { try { m.fitBounds(g.getBounds().pad(.15), {maxZoom: 6}); } catch (e) {} };
-      focus();
+      focus(); m._dc();
     }
     $("#lg").innerHTML = as.map(a => `<li><span class="sw" style="background:${a.c}"></span>${esc(L(a.n))} <span class="muted">${esc(fmtYear(a.y[0]))}–${esc(fmtYear(a.y[1]))}</span></li>`).join("") + ps.map(p => `<li><span class="sw" style="background:#E0A81C;border-radius:50%"></span>${esc(L(p.n))}</li>`).join("");
   } else { $("#nm").innerHTML = `<p class="small muted" style="padding:14px">${esc(T("none_map"))}</p>`; }
