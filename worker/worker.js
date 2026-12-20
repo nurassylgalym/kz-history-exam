@@ -28,6 +28,7 @@ async function gemini(env, path, body) {
     method: body ? "POST" : "GET",
     headers: {"x-goog-api-key": env.GEMINI_API_KEY, ...(body ? {"Content-Type": "application/json"} : {})},
     body: body ? JSON.stringify(body) : undefined,
+    signal: AbortSignal.timeout(body ? 22000 : 8000),
   });
   if (!r.ok) throw Object.assign(new Error("gemini " + r.status), {status: r.status});
   return r.json();
@@ -92,18 +93,26 @@ export default {
     const input = {
       qid: Math.max(1, Math.min(200, +b.qid || 0)),
       question: String(b.question || "").slice(0, 300),
-      ref: String(b.ref || "").slice(0, 9000),
+      ref: String(b.ref || "").slice(0, 16000),
       lang: LANGS[b.lang] ? b.lang : "ru",
       answer,
     };
+    const body = {
+      contents: [{role: "user", parts: [{text: prompt(input)}]}],
+      generationConfig: {responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 4096},
+    };
+    let last;
     try {
-      const model = await pickModel(env);
-      const d = await gemini(env, `models/${model}:generateContent`, {
-        contents: [{role: "user", parts: [{text: prompt(input)}]}],
-        generationConfig: {responseMimeType: "application/json", temperature: 0.2, maxOutputTokens: 2048},
-      });
-      const text = d.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "{}";
-      return json({model, ...clean(JSON.parse(text.replace(/^```json|```$/g, "")))}, 200, cors);
+      const first = await pickModel(env).catch(() => "gemini-2.5-flash");
+      for (const model of [...new Set([first, "gemini-2.5-flash"])]) {
+        try {
+          const cfg = /2\.5/.test(model) ? {...body.generationConfig, thinkingConfig: {thinkingBudget: 0}} : body.generationConfig;
+          const d = await gemini(env, `models/${model}:generateContent`, {...body, generationConfig: cfg});
+          const text = d.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("") || "{}";
+          return json({model, ...clean(JSON.parse(text.replace(/^```json|```$/g, "")))}, 200, cors);
+        } catch (e) { last = e; if (e.status === 429) break; }
+      }
+      throw last;
     } catch (e) {
       return json({error: e.status === 429 ? "rate" : "gemini"}, e.status === 429 ? 429 : 502, cors);
     }

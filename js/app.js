@@ -217,7 +217,7 @@ function runTest(app, kind, arg) {
 /* ---------- проверка ответов: Gemini через Worker и офлайн-запас ---------- */
 const proxy = () => (window.KZ_PROXY || "").replace(/\/$/, "");
 async function ask(path, body) {
-  const r = await fetch(proxy() + path, {method: body ? "POST" : "GET", headers: body ? {"Content-Type": "application/json"} : {}, body: body ? JSON.stringify(body) : undefined});
+  const r = await fetch(proxy() + path, {method: body ? "POST" : "GET", headers: body ? {"Content-Type": "application/json"} : {}, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(55000)});
   if (!r.ok) throw Object.assign(new Error("HTTP " + r.status), {status: r.status});
   return r.json();
 }
