@@ -99,7 +99,7 @@ function chrome() {
   $("#made").innerHTML = T("made");
   document.title = T("brand");
   const h = location.hash || "#/";
-  const items = [["#/", "nav_home"], ["#/notes", "nav_notes"], ["#/tests", "nav_tests"], ["#/exam", "nav_exam"], ["#/settings", "nav_settings"]];
+  const items = [["#/", "nav_home"], ["#/notes", "nav_notes"], ["#/tests", "nav_tests"], ["#/exam", "nav_exam"], ["#/profs", "nav_profs"], ["#/settings", "nav_settings"]];
   $("#nav").innerHTML = items.map(([href, k]) => {
     const base = href === "#/" ? h === "#/" || h === "#" || h === "" : h.startsWith(href) || (k === "nav_notes" && h.startsWith("#/note"));
     return `<a href="${href}" class="${base ? "on" : ""}">${esc(T(k))}</a>`;
@@ -355,6 +355,13 @@ function settings(app) {
   });
 }
 
+/* ---------- вопросы от разных профессоров ---------- */
+function profs(app) {
+  app.innerHTML = `<h1>${esc(T("profs_h"))}</h1><p class="muted">${esc(T("profs_note"))}</p><section class="topic">` +
+    PROFS.map(([n, ru, kk, en, ids]) => { const t = L({ru, kk, en}), ok = ids.filter(hasContent);
+      return `<div class="qrow" style="flex-wrap:wrap"><span class="qn">${n}</span><span class="t">${esc(t)}</span>${ok.map(i => `<a class="btn ghost" style="padding:2px 9px;font-size:.8rem" href="#/note/${i}">${i}</a>`).join("")}</div>`; }).join("") + "</section>";
+}
+
 /* ---------- маршрутизатор ---------- */
 function route() {
   cleanup(); chrome();
@@ -366,6 +373,7 @@ function route() {
   else if (p[0] === "tests") testsList(app);
   else if (p[0] === "test") runTest(app, p[1], p[2]);
   else if (p[0] === "exam") exam(app, p[1] ? +p[1] : null);
+  else if (p[0] === "profs") profs(app);
   else if (p[0] === "settings") settings(app);
   else home(app);
 }

@@ -2,6 +2,7 @@
 // Автотесты «вставьте пропуск»: из жирных фактов конспектов (**...**) собираются вопросы, пока в теме не наберётся CAP.
 (() => {
   const CAP = 50, MIN = 8, strip = s => s.replace(/\*\*/g, "");
+  const ASK = {y: "Выберите год или дату вместо пропуска", n: "Выберите число вместо пропуска", w: "Выберите пропущенное имя, название, понятие или событие"};
   let seed = 20261220;
   const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
   const mix = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -22,7 +23,7 @@
       if (alts.length < 3) continue;
       seen.add(key);
       const opts = mix([ans, ...alts]), tail = (m.match(/[.,;:]+(?=\*\*$)/) || [""])[0];
-      made.push({q: id, t: "Вставьте пропущенный факт: «" + strip(cl.replace(m, "_____" + tail)) + "»", o: opts, a: opts.indexOf(ans), e: txt});
+      made.push({q: id, t: ASK[k] + ": «" + strip(cl.replace(m, "_____" + tail)) + "»", o: opts, a: opts.indexOf(ans), e: txt});
     }
     const cnt = {}; TESTS.forEach(t => cnt[t.q] = (cnt[t.q] || 0) + 1);
     const first = [], rest = []; // сначала каждому вопросу минимум MIN тестов, потом добираем до CAP

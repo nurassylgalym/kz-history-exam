@@ -21,7 +21,7 @@ const XL = (() => {
   const KEYS = ["time", "territory", "economy", "society", "politics"];
   const flatten = c => [...KEYS.flatMap(k => c[k]), ...c.culture.mat, ...c.culture.spi, ...c.summary, ...(c.exam || []), c.note || ""];
   const rebuild = (c, f) => { let i = 0; const take = a => a.map(() => f[i++]); const o = {}; KEYS.forEach(k => o[k] = take(c[k])); o.culture = {mat: take(c.culture.mat), spi: take(c.culture.spi)}; o.summary = take(c.summary); o.exam = take(c.exam || []); o.note = f[i] || ""; return o; };
-  const nkey = (lang, id) => "kz_trn6_" + lang + "_" + id;
+  const nkey = (lang, id) => "kz_trn7_" + lang + "_" + id;
   const noteGet = (lang, id) => mem[nkey(lang, id)] || (mem[nkey(lang, id)] = read(nkey(lang, id))) || null;
   const note = (lang, id) => noteGet(lang, id) ? Promise.resolve(noteGet(lang, id)) : once(nkey(lang, id), async () => {
     const c = CONTENT[id].ru, out = rebuild(c, await translate(lang, flatten(c)));
