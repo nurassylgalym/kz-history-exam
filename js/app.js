@@ -163,10 +163,10 @@ function note(app, id) {
     if (lang !== "ru" && !C[lang]) html += `<p class="warn" id="trs">${esc(T(tr ? "tr_ai" : trFail[lang + cid] ? "tr_fail" : "tr_wait"))}</p>`;
     const secs = [["time", "sec_time"], ["territory", "sec_territory"], ["economy", "sec_economy"], ["society", "sec_society"], ["politics", "sec_politics"]];
     const ul = a => `<ul>${a.map(x => `<li>${md(x)}</li>`).join("")}</ul>`;
-    const qd = QUICK.dates(c), qt = QUICK.terms(c), tbl = (h, a, b, rows) => `<div class="tw"><table><thead><tr><th>${esc(T(a))}</th><th>${esc(T(b))}</th></tr></thead><tbody>${rows.map(r => `<tr><td>${md("**" + r[0] + "**")}</td><td>${md(r[1])}</td></tr>`).join("")}</tbody></table></div>`;
-    if (qd.length > 2 || qt.length) html += `<details class="qt" open><summary>${esc(T("quick_h"))}</summary>${qd.length > 2 ? tbl("", "q_date", "q_event", qd) : ""}${qt.length ? tbl("", "q_term", "q_what", qt) : ""}</details>`;
     secs.forEach(([k, tk], i) => { html += `<section class="sec"><h2><span class="num">${i + 1}</span>${esc(T(tk))}</h2>${ul(c[k])}</section>`; });
     html += `<section class="sec"><h2><span class="num">6</span>${esc(T("sec_culture"))}</h2><h3>${esc(T("culture_mat"))}</h3>${ul(c.culture.mat)}<h3>${esc(T("culture_spi"))}</h3>${ul(c.culture.spi)}</section>`;
+    const qd = QUICK.dates(c), qt = QUICK.terms(c), tbl = (h, a, b, rows) => `<div class="tw"><table><thead><tr><th>${esc(T(a))}</th><th>${esc(T(b))}</th></tr></thead><tbody>${rows.map(r => `<tr><td>${md("**" + r[0] + "**")}</td><td>${md(r[1])}</td></tr>`).join("")}</tbody></table></div>`;
+    if (qd.length > 2 || qt.length) html += `<details class="qt" open><summary>${esc(T("quick_h"))}</summary>${qd.length > 2 ? tbl("", "q_date", "q_event", qd) : ""}${qt.length ? tbl("", "q_term", "q_what", qt) : ""}</details>`;
     if (c.note) html += `<p class="warn"><b>${esc(T("disc"))}.</b> ${esc(c.note)}</p>`;
     html += `<div class="sum"><h3>${esc(T("summary"))}</h3><ol>${c.summary.map(x => `<li>${md(x)}</li>`).join("")}</ol></div>`;
     if (c.exam) html += `<div class="ex"><h3>${esc(T("exam_h"))}</h3>${c.exam.slice(0, -1).map(x => `<p>${md(x)}</p>`).join("")}<p class="tip">${md(c.exam[c.exam.length - 1])}</p></div>`;
