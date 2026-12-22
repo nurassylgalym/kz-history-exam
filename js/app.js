@@ -368,7 +368,7 @@ function speed(app) {
       const same = QS.filter(x => x.id !== q.id && resolve(x.id) === cid).map(x => x.id);
       const dates = pickN(QUICK.dates(c), 6).map(([d, e]) => `<li><b>${esc(d)}</b> — ${md(clip(e, 110))}</li>`).join("");
       return `<div class="sp"><h3><a href="#/note/${q.id}">${q.id}${same.length ? ", " + same.join(", ") : ""}. ${esc(L(q.n))}${esc(yr(q))}</a></h3>
-        <p>${md(clip(c.summary[0], 230))}</p>${dates ? `<ul>${dates}</ul>` : ""}<p class="sp-end"><b>${esc(T("speed_end"))}:</b> ${md(clip(c.summary[c.summary.length - 1], 200))}</p></div>`;
+        <p>${md(clip(c.summary[0], 230))}</p>${dates ? `<ul>${dates}</ul>` : ""}<p class="sp-end"><b>${esc(T("speed_end"))}:</b> ${md(clip(c.summary[c.summary.length - 1].replace(/^(\*\*)?(Итог|Вывод|Қорытынды|In short|Conclusion|Overall)(\*\*)?:\s*/i, ""), 200))}</p></div>`;
     }).join("");
     return `<details class="sp-t" open><summary><h2>${tp.id}. ${esc(L(tp))}</h2></summary>${items}</details>`;
   }).join("");
