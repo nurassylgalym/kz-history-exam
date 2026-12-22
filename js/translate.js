@@ -31,9 +31,9 @@ const XL = (() => {
   /* тесты: кэш одним словарём на язык */
   const tk = t => t.q + "|" + t.t;
   const tcache = {};
-  const tmap = lang => tcache[lang] || (tcache[lang] = read("kz_trt2_" + lang) || {});
+  const tmap = lang => tcache[lang] || (tcache[lang] = read("kz_trt3_" + lang) || {});
   let timer;
-  const save = lang => { clearTimeout(timer); timer = setTimeout(() => write("kz_trt2_" + lang, tmap(lang)), 800); };
+  const save = lang => { clearTimeout(timer); timer = setTimeout(() => write("kz_trt3_" + lang, tmap(lang)), 800); };
   const testGet = (lang, t) => tmap(lang)[tk(t)] || null;
   const ensure = (lang, list) => {
     const need = list.filter(t => !testGet(lang, t));

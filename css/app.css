@@ -175,3 +175,4 @@ button,a,.opt,select{touch-action:manipulation}
 .qt td{padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}.qt tr:last-child td{border-bottom:0}
 .qt td:first-child{white-space:nowrap;width:1%}
 @media(max-width:600px){.qt table{font-size:.82rem}.qt td:first-child{white-space:normal;width:30%}}
+.qbox .ctx{margin:14px 0 -4px;font-size:.85rem;color:var(--accent,#E0A81C);font-weight:600}

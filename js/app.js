@@ -206,6 +206,8 @@ function testsList(app) {
   ${wrong.length ? `<a href="#/test/wrong"><h3>${esc(T("test_wrong"))}</h3><span class="muted">${esc(T("test_wrong_d", {n: wrong.length}))}</span></a>` : ""}
   ${TOPICS.map(tp => { const n = cnt(tp.id); return n ? `<a href="#/test/topic/${tp.id}"><h3>${tp.id}. ${esc(L(tp))}</h3><span class="muted">${esc(T("test_topic_d", {n}))}</span></a>` : `<div style="padding:14px;border-right:1px solid var(--line);border-bottom:1px solid var(--line);opacity:.5"><h3>${tp.id}. ${esc(L(tp))}</h3><span class="muted">${esc(T("no_bank"))}</span></div>`; }).join("")}</div>`;
 }
+const ctxLine = t => { const q = QBY[t.q]; if (!q) return ""; const y = q.y[1] - q.y[0] > 5000 ? "" : " (" + fmtYear(q.y[0]) + (q.y[0] !== q.y[1] ? "–" + fmtYear(q.y[1]) : "") + ")";
+  return q.id + ". " + L(q.n) + y + (t.s ? " · " + T(t.s === "summary" ? "ctx_main" : t.s) : ""); };
 function runTest(app, kind, arg) {
   let pool;
   if (kind === "topic") pool = TESTS.filter(t => QBY[t.q] && QBY[t.q].topic === +arg);
@@ -224,7 +226,7 @@ function runTest(app, kind, arg) {
     if (lang !== "ru") XL.ensure(lang, qs.slice(i + 1, i + 25).map(q => q.t)).catch(() => {});
     const v = V(x);
     app.innerHTML = `<div class="qbox"><div class="muted small">${esc(T("q_of", {n: i + 1, m: qs.length}))}</div><div class="bar"><i style="width:${i / qs.length * 100}%"></i></div>
-    <h2>${esc(v.t)}</h2><div class="opts">${v.opts.map((o, k) => `<button class="opt" data-k="${k}">${esc(o)}</button>`).join("")}</div><div id="fb"></div></div>`;
+    <div class="ctx">${esc(ctxLine(x.t))}</div><h2>${esc(v.t)}</h2><div class="opts">${v.opts.map((o, k) => `<button class="opt" data-k="${k}">${esc(o)}</button>`).join("")}</div><div id="fb"></div></div>`;
     app.querySelectorAll(".opt").forEach(b => b.addEventListener("click", () => {
       const k = +b.dataset.k, ok = k === x.ans;
       app.querySelectorAll(".opt").forEach((o, j) => { o.disabled = true; if (j === x.ans) o.classList.add("ok"); else if (j === k) o.classList.add("bad"); });

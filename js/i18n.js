@@ -1,7 +1,7 @@
 "use strict";
 const UI = {
 ru: {
- brand:"История Казахстана", nav_home:"Карта", nav_notes:"Конспекты", nav_tests:"Тесты", nav_exam:"Экзамен", nav_settings:"Настройки", nav_profs:"От профессоров", profs_h:"Вопросы от разных профессоров", profs_note:"Эти вопросы собраны от разных профессоров. Нажми на вопрос — откроется подходящий конспект.", 
+ brand:"История Казахстана", nav_home:"Карта", nav_notes:"Конспекты", nav_tests:"Тесты", nav_exam:"Экзамен", nav_settings:"Настройки", ctx_main:"Главное", nav_profs:"От профессоров", profs_h:"Вопросы от разных профессоров", profs_note:"Эти вопросы собраны от разных профессоров. Нажми на вопрос — откроется подходящий конспект.", 
  made:'Сделал <a href="https://t.me/hatakeoff" target="_blank" rel="noopener">tg: @hatakeoff</a>',
  hero_title:"Карта времени", hero_sub:"Двигайте ползунок: на карте появятся государства и культуры того времени, а справа — вопросы экзамена, которые к нему относятся.",
  year:"Год", bc:"до н.э.", ad:"", on_map:"На карте", happening:"Что происходило", none_map:"На карте нет областей для этого года. Конспекты добавляются по мере готовности.", none_q:"Нет вопросов",
@@ -29,7 +29,7 @@ ru: {
  author_t:"Вот и семестр подходит к концу: скоро каникулы и заслуженный отдых, Новый год и тёплое время с семьёй. Осталось совсем немного дожать, ребята. Мы все пробьёмся, и всё будет хорошо. Надеюсь, что вы сдадите всё без ретейков и наконец закроете этот семестр. Желаю всем удачи на файналах и в наступающем 2027 году!"
 },
 kk: {
- brand:"Қазақстан тарихы", nav_home:"Карта", nav_notes:"Конспектілер", nav_tests:"Тесттер", nav_exam:"Емтихан", nav_settings:"Баптаулар", nav_profs:"Профессорлардан", profs_h:"Әртүрлі профессорлардың сұрақтары", profs_note:"Бұл сұрақтар әртүрлі профессорлардан жиналған. Сұраққа бассаң, сәйкес конспект ашылады.", 
+ brand:"Қазақстан тарихы", nav_home:"Карта", nav_notes:"Конспектілер", nav_tests:"Тесттер", nav_exam:"Емтихан", nav_settings:"Баптаулар", ctx_main:"Негізгісі", nav_profs:"Профессорлардан", profs_h:"Әртүрлі профессорлардың сұрақтары", profs_note:"Бұл сұрақтар әртүрлі профессорлардан жиналған. Сұраққа бассаң, сәйкес конспект ашылады.", 
  made:'Жасаған: <a href="https://t.me/hatakeoff" target="_blank" rel="noopener">tg: @hatakeoff</a>',
  hero_title:"Уақыт картасы", hero_sub:"Жүгірткіні жылжытыңыз: картада сол кезеңнің мемлекеттері мен мәдениеттері, ал жанында соларға қатысты емтихан сұрақтары көрінеді.",
  year:"Жыл", bc:"б.з.д.", ad:"", on_map:"Картада", happening:"Не болды", none_map:"Бұл жылға картада аймақ жоқ. Конспектілер дайын болған сайын қосылады.", none_q:"Сұрақ жоқ",
@@ -57,7 +57,7 @@ kk: {
  author_t:"Міне, семестр де аяқталуға жақындап қалды: жақында каникул мен лайықты демалыс, Жаңа жыл және отбасымен өтетін жылы күндер келеді. Аз ғана қалды, жігіттер, соңына дейін жеткізейік. Бәріміз еңсереміз, бәрі жақсы болады. Ретейксіз тапсырып, ақыры осы семестрді жабасыңдар деп үміттенемін. Барлығыңызға файналдарда және келе жатқан 2027 жылда сәттілік тілеймін!"
 },
 en: {
- brand:"History of Kazakhstan", nav_home:"Map", nav_notes:"Notes", nav_tests:"Tests", nav_exam:"Exam", nav_settings:"Settings", nav_profs:"From professors", profs_h:"Questions from different professors", profs_note:"These questions were collected from different professors. Tap a question to open the matching notes.", 
+ brand:"History of Kazakhstan", nav_home:"Map", nav_notes:"Notes", nav_tests:"Tests", nav_exam:"Exam", nav_settings:"Settings", ctx_main:"Key points", nav_profs:"From professors", profs_h:"Questions from different professors", profs_note:"These questions were collected from different professors. Tap a question to open the matching notes.", 
  made:'Made by <a href="https://t.me/hatakeoff" target="_blank" rel="noopener">tg: @hatakeoff</a>',
  hero_title:"Map of time", hero_sub:"Move the slider: states and cultures of that period appear on the map, and the exam questions that belong to it are listed beside it.",
  year:"Year", bc:"BC", ad:"", on_map:"On the map", happening:"What was going on", none_map:"No areas on the map for this year. Notes are added as they are finished.", none_q:"No questions",
