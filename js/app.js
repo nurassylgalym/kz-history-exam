@@ -99,7 +99,7 @@ function chrome() {
   $("#made").innerHTML = T("made");
   document.title = T("brand");
   const h = location.hash || "#/";
-  const items = [["#/", "nav_home"], ["#/notes", "nav_notes"], ["#/tests", "nav_tests"], ["#/exam", "nav_exam"], ["#/profs", "nav_profs"], ["#/settings", "nav_settings"]];
+  const items = [["#/", "nav_home"], ["#/notes", "nav_notes"], ["#/tests", "nav_tests"], ["#/exam", "nav_exam"], ["#/speed", "nav_speed"], ["#/profs", "nav_profs"], ["#/settings", "nav_settings"]];
   $("#nav").innerHTML = items.map(([href, k]) => {
     const base = href === "#/" ? h === "#/" || h === "#" || h === "" : h.startsWith(href) || (k === "nav_notes" && h.startsWith("#/note"));
     return `<a href="${href}" class="${base ? "on" : ""}">${esc(T(k))}</a>`;
@@ -357,6 +357,23 @@ function settings(app) {
   });
 }
 
+/* ---------- спидран: самое главное по каждому вопросу ---------- */
+function speed(app) {
+  const done = new Set(), pickN = (a, n) => a.length <= n ? a : Array.from({length: n}, (_, i) => a[Math.round(i * (a.length - 1) / (n - 1))]);
+  const yr = q => q.y[1] - q.y[0] > 5000 ? "" : ` (${fmtYear(q.y[0])}${q.y[0] !== q.y[1] ? "–" + fmtYear(q.y[1]) : ""})`;
+  app.innerHTML = `<h1>${esc(T("speed_h"))}</h1><p class="muted">${esc(T("speed_lead"))}</p>` + TOPICS.map(tp => {
+    const items = QS.filter(q => q.topic === tp.id).map(q => {
+      const cid = resolve(q.id), C = CONTENT[cid]; if (!C || done.has(cid)) return "";
+      done.add(cid); const c = C[lang] || (lang !== "ru" && XL.noteGet(lang, cid)) || C.ru;
+      const same = QS.filter(x => x.id !== q.id && resolve(x.id) === cid).map(x => x.id);
+      const dates = pickN(QUICK.dates(c), 6).map(([d, e]) => `<li><b>${esc(d)}</b> — ${md(clip(e, 110))}</li>`).join("");
+      return `<div class="sp"><h3><a href="#/note/${q.id}">${q.id}${same.length ? ", " + same.join(", ") : ""}. ${esc(L(q.n))}${esc(yr(q))}</a></h3>
+        <p>${md(clip(c.summary[0], 230))}</p>${dates ? `<ul>${dates}</ul>` : ""}<p class="sp-end"><b>${esc(T("speed_end"))}:</b> ${md(clip(c.summary[c.summary.length - 1], 200))}</p></div>`;
+    }).join("");
+    return `<details class="sp-t" open><summary><h2>${tp.id}. ${esc(L(tp))}</h2></summary>${items}</details>`;
+  }).join("");
+}
+
 /* ---------- вопросы от разных профессоров ---------- */
 function profs(app) {
   app.innerHTML = `<h1>${esc(T("profs_h"))}</h1><p class="muted">${esc(T("profs_note"))}</p><section class="topic">` +
@@ -375,6 +392,7 @@ function route() {
   else if (p[0] === "tests") testsList(app);
   else if (p[0] === "test") runTest(app, p[1], p[2]);
   else if (p[0] === "exam") exam(app, p[1] ? +p[1] : null);
+  else if (p[0] === "speed") speed(app);
   else if (p[0] === "profs") profs(app);
   else if (p[0] === "settings") settings(app);
   else home(app);
